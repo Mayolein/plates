@@ -1,0 +1,33 @@
+# Scheibe
+
+Trainings-App für iPhone (Expo SDK 58, React Native). „Scheibe“ ist ein Arbeitstitel.
+Alle Daten liegen auf dem Gerät, es gibt keinen Server und kein Konto.
+
+## Aufbau
+- `src/kern` – reine Logik ohne Oberfläche: Gewichte, Pausen, Plan, Level, Statistik, Ernährung. Komplett getestet.
+- `src/daten` – 188 Übungen, Technikhinweise mit Studien, Erklärtexte. `medien.ts` erzeugt `werkzeug/medien.mjs`.
+- `src/dienste` – Speicher, Apple Health, Puls über Bluetooth, Pausentimer. Dateien mit `.ios` laufen auf dem iPhone, die anderen sind Platzhalter für den Browser.
+- `src/widgets` – Live-Aktivität für Sperrbildschirm und Dynamic Island.
+- `src/ui`, `src/app` – Bausteine und Seiten (expo-router).
+
+## Am Rechner
+```
+npm ci
+npm test            # Logik
+npm run typecheck
+npx expo start --web   # Vorschau im Browser
+```
+
+## iPhone-Build über GitHub (kein Mac nötig)
+Actions → „iPhone-App bauen“ → Run workflow.
+
+1. **simulator** braucht keine Zugangsdaten. Baut die App, startet sie und legt ein Bildschirmfoto ab. Zuerst machen.
+2. **testflight** baut signiert und lädt zu TestFlight hoch. Einmal vorbereiten:
+   - In App Store Connect eine neue App mit der Kennung `app.scheibe.training` anlegen. Ist sie vergeben, in `app.json` (drei Stellen: `bundleIdentifier`, Widget, Gruppe) und in `ios.yml` ändern.
+   - Unter Benutzer und Zugriff → Integrationen einen API-Schlüssel mit der Rolle Admin erstellen.
+   - Im Repository unter Settings → Secrets and variables → Actions anlegen: `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (ganzer Inhalt der .p8-Datei). Nie in den Code schreiben.
+
+Kosten: In privaten Repositories zählen macOS-Minuten gegen das Freikontingent von GitHub.
+
+## Quellen
+Bewegungen: [free-exercise-3d](https://github.com/webmatehq/free-exercise-3d) (CC0), Körper: MakeHuman (CC0). Rudern mit Band, Pike-Liegestütze, Nordic Curls, Wadenheben einbeinig und Hip Thrust einbeinig sind eigene Bewegungen.

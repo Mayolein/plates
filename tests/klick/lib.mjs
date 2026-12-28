@@ -1,0 +1,13 @@
+// Klicktest gegen den Web-Export in /tmp/web, braucht Playwright und Chrome
+import { createRequire } from 'node:module'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
+const { chromium } = createRequire('/opt/node-tools/')('playwright'); const T = { '.html': 'text/html', '.js': 'text/javascript', '.webp': 'image/webp', '.mp4': 'video/mp4', '.ttf': 'font/ttf', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json' };
+export const server = (dir = '/tmp/web', port = 0) => new Promise((ok) => { const s = http.createServer((q, r) => { let f = path.join(dir, decodeURIComponent(q.url.split('?')[0])); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) f = dir + '/index.html'; const b = fs.readFileSync(f), m = /bytes=(\d+)-(\d*)/.exec(q.headers.range ?? ''); const h = { 'content-type': T[path.extname(f)] ?? 'application/octet-stream', 'accept-ranges': 'bytes' }; if (m) { const a = +m[1], e = m[2] ? +m[2] : b.length - 1; r.writeHead(206, { ...h, 'content-range': `bytes ${a}-${e}/${b.length}`, 'content-length': e - a + 1 }); r.end(b.subarray(a, e + 1)); } else { r.writeHead(200, { ...h, 'content-length': b.length }); r.end(b); } }); s.listen(port, () => ok({ url: `http://localhost:${s.address().port}`, zu: () => s.close() })); });
+export async function app(stand, { w = 393, h = 852, zeit } = {}) {
+  const s = await server(), br = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--autoplay-policy=no-user-gesture-required'] }), cx = await br.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, locale: 'de-DE' }), p = await cx.newPage(), fehler = [];
+  p.on('pageerror', (e) => fehler.push('Fehler: ' + e.message)); p.on('console', (m) => { if (['error', 'warning'].includes(m.type())) fehler.push(m.type() + ': ' + m.text().slice(0, 300)); }); p.on('dialog', (d) => { fehler.push('Dialog: ' + d.message().split('\n')[0]); d.accept(); });
+  if (zeit) await p.clock.install({ time: zeit });
+  if (stand) await p.addInitScript((x) => { if (!localStorage.getItem('scheibe')) localStorage.setItem('scheibe', x); }, fs.readFileSync(`/tmp/stand/${stand}.json`, 'utf8'));
+  const geh = async (u) => { await p.goto(s.url + u); await p.waitForLoadState('networkidle').catch(() => {}); await p.waitForTimeout(500); };
+  await geh('/'); return { p, geh, fehler, url: s.url, foto: (n, voll) => p.screenshot({ path: `/tmp/foto/${n}.png`, fullPage: !!voll }), daten: () => p.evaluate(() => JSON.parse(localStorage.getItem('scheibe'))), zu: async () => { await br.close(); s.zu(); } };
+}
+fs.mkdirSync('/tmp/foto', { recursive: true });
