@@ -8,8 +8,13 @@ on:
         type: choice
         options: [simulator, kennung, testflight]
         default: simulator
+      mac:
+        description: Welcher Mac? macos-26 nehmen, wenn für xcode-27 keiner frei wird
+        type: choice
+        options: [xcode-27, macos-26]
+        default: xcode-27
 permissions: { contents: read }
-concurrency: { group: "ios-${{ inputs.ziel }}", cancel-in-progress: false }
+concurrency: { group: "ios-${{ inputs.ziel }}-${{ inputs.mac }}", cancel-in-progress: false }
 jobs:
   pruefen:
     runs-on: ubuntu-latest
@@ -44,7 +49,7 @@ jobs:
   bauen:
     needs: pruefen
     if: inputs.ziel != 'kennung'
-    runs-on: xcode-27
+    runs-on: ${{ inputs.mac }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -54,7 +59,7 @@ jobs:
       - name: Buildnummer setzen
         run: node -e "const f='app.json',c=JSON.parse(require('fs').readFileSync(f));c.expo.ios.buildNumber='${{ github.run_number }}';require('fs').writeFileSync(f,JSON.stringify(c,null,2))"
       - uses: actions/cache@v4
-        with: { path: ~/Library/Caches/CocoaPods, key: "pods-${{ hashFiles('package-lock.json') }}", restore-keys: pods- }
+        with: { path: ~/Library/Caches/CocoaPods, key: "pods-${{ inputs.mac }}-${{ hashFiles('package-lock.json') }}", restore-keys: "pods-${{ inputs.mac }}-" }
       - name: iOS-Projekt erzeugen
         run: npx expo prebuild -p ios --no-install && cd ios && pod install
 
