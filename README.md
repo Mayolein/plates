@@ -28,6 +28,7 @@ Actions → „iPhone-App bauen“ → Run workflow.
    - Unter Benutzer und Zugriff → Integrationen einen Team-Schlüssel mit der Rolle Admin erstellen.
    - Im Repository unter Settings → Secrets and variables → Actions anlegen: `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (ganzer Inhalt der .p8-Datei). Nie in den Code schreiben.
    - **kennung** laufen lassen, danach in App Store Connect eine neue App mit dieser Kennung anlegen.
+   - Im Apple-Entwicklerportal die App Group `group.io.github.mayolein.plates` anlegen und beiden Kennungen (`…plates` und `…plates.anzeige`) zuordnen. Die zweite Kennung entsteht beim ersten testflight-Lauf. Mit dem Schlüssel allein geht das nicht.
 
 Kosten: Das Repository ist öffentlich, damit sind die Mac-Minuten von GitHub kostenlos. Builds starten trotzdem nur von Hand, und Tests laufen vorher auf Linux. Zugangsdaten gehören ausschließlich in die Secrets.
 
