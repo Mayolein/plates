@@ -81,26 +81,56 @@ jobs:
           echo BILD-ANFANG; base64 -i klein.jpg | fold -w 1000; echo; echo BILD-ENDE
           xcrun simctl spawn "$ID" launchctl list | grep io.github.mayolein.plates || (echo "Die App ist abgestürzt"; exit 1)
 
-      - name: Archiv für TestFlight bauen und hochladen
+      # Eigenes Zertifikat statt Xcodes automatischer Signierung: die legt pro Lauf ein Entwicklerzertifikat an und lief beim Export in eine Zeitüberschreitung
+      - name: Signierung vorbereiten
         if: inputs.ziel == 'testflight'
-        env:
+        timeout-minutes: 10
+        env: &apple
           TEAM: ${{ secrets.APPLE_TEAM_ID }}
           KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ISSUER: ${{ secrets.ASC_ISSUER_ID }}
           KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
-          set -o pipefail
+          S="$RUNNER_TEMP/signierung"; mkdir -m 700 "$S"; PW=$(uuidgen); BUND="$S/plates.keychain-db"
+          /usr/bin/openssl req -new -newkey rsa:2048 -nodes -keyout "$S/schluessel.pem" -out "$S/anfrage.csr" -subj "/CN=Plates GitHub" 2>/dev/null
+          node werkzeug/signieren.mjs anlegen "$S"
+          node werkzeug/signieren.mjs projekt
+          /usr/bin/openssl x509 -inform DER -in "$S/zertifikat.cer" -out "$S/zertifikat.pem"
+          /usr/bin/openssl pkcs12 -export -inkey "$S/schluessel.pem" -in "$S/zertifikat.pem" -out "$S/beides.p12" -passout "pass:$PW"
+          security create-keychain -p "$PW" "$BUND"; security set-keychain-settings -lut 21600 "$BUND"; security unlock-keychain -p "$PW" "$BUND"
+          security import "$S/beides.p12" -k "$BUND" -P "$PW" -T /usr/bin/codesign -T /usr/bin/security >/dev/null
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$PW" "$BUND" >/dev/null
+          security list-keychains -d user -s "$BUND" login.keychain-db
+          rm "$S/schluessel.pem" "$S/beides.p12"
+          for d in "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do mkdir -p "$d"; cp "$S"/*.mobileprovision "$d/"; done
+          N=$(security find-identity -v -p codesigning "$BUND" | grep -c "Apple Distribution" || true)
+          [ "$N" = 1 ] || { echo "::error::Das Zertifikat ist im Schlüsselbund nicht gültig (gefunden: $N)"; exit 1; }
+      - name: Archiv für TestFlight bauen
+        if: inputs.ziel == 'testflight'
+        run: |
           # Die Protokolle sind öffentlich: Namen aus Zertifikaten und Mailadressen entfernen
-          sauber() { sed -E 's/(Apple|iPhone) (Distribution|Development|Developer): [^"(]*/\1 \2: … /g; s/[[:alnum:]._%+-]+@[[:alnum:].-]+\.[a-z]+/…/g'; }
-          KEY="$RUNNER_TEMP/key.p8"; (umask 077; printf '%s\n' "$KEY_P8" > "$KEY"); trap 'rm -f "$KEY"' EXIT
-          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER")
-          xcodebuild archive -workspace ios/Plates.xcworkspace -scheme Plates -configuration Release -destination 'generic/platform=iOS' -archivePath build/Plates.xcarchive DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic "${AUTH[@]}" > archiv.log 2>&1 || { grep -E "error:|ARCHIVE" archiv.log | sauber; tail -40 archiv.log | sauber; exit 1; }
-          cat > export.plist <<PLIST
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0"><dict><key>method</key><string>app-store-connect</string><key>destination</key><string>upload</string><key>teamID</key><string>$TEAM</string><key>signingStyle</key><string>automatic</string></dict></plist>
-          PLIST
-          xcodebuild -exportArchive -archivePath build/Plates.xcarchive -exportOptionsPlist export.plist -exportPath build/export "${AUTH[@]}" 2>&1 | sauber
+          cat > "$RUNNER_TEMP/sauber.sh" <<'SAUBER'
+          sed -E 's/(Apple|iPhone) (Distribution|Development|Developer): [^"(]*/\1 \2: … /g; s/[[:alnum:]._%+-]+@[[:alnum:].-]+\.[a-z]+/…/g'
+          SAUBER
+          xcodebuild archive -workspace ios/Plates.xcworkspace -scheme Plates -configuration Release -destination 'generic/platform=iOS' -archivePath build/Plates.xcarchive > archiv.log 2>&1 || { (grep -E "error:|ARCHIVE" archiv.log; tail -40 archiv.log) | bash "$RUNNER_TEMP/sauber.sh"; exit 1; }
+          echo "Archiv fertig"
+      - name: Zu TestFlight hochladen
+        if: inputs.ziel == 'testflight'
+        timeout-minutes: 40
+        env: *apple
+        run: |
+          S="$RUNNER_TEMP/signierung"; K="$HOME/.appstoreconnect/private_keys"; mkdir -p "$K"; KEY="$K/AuthKey_$KEY_ID.p8"
+          (umask 077; printf '%s\n' "$KEY_P8" > "$KEY"); trap 'rm -f "$KEY"' EXIT
+          for n in 1 2 3; do
+            echo "Versuch $n"; rm -rf build/export
+            xcodebuild -exportArchive -archivePath build/Plates.xcarchive -exportOptionsPlist "$S/export.plist" -exportPath build/export -authenticationKeyPath "$KEY" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER" > hoch.log 2>&1 && OK=1 || OK=0
+            bash "$RUNNER_TEMP/sauber.sh" < hoch.log | tail -40
+            # Kam ein früherer Versuch doch durch, meldet Apple eine doppelte Buildnummer
+            [ $OK = 1 ] || { [ $n -gt 1 ] && grep -qiE "already been (used|uploaded)|redundant binary|DUPLICATE" hoch.log; } && { echo "::notice::Hochgeladen, Build ${{ github.run_number }}"; exit 0; }
+            grep -qi "timed out\|network\|connection\|50[0-9]" hoch.log || break
+            sleep 30
+          done
+          echo "::error::Der Upload zu TestFlight hat nicht geklappt"; exit 1
       - uses: actions/upload-artifact@v4
         if: always() && inputs.ziel == 'simulator'
         with: { name: ergebnis, path: "start.png\nxcodebuild.log", if-no-files-found: ignore, retention-days: 7 }
