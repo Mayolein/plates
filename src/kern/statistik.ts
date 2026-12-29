@@ -1,5 +1,5 @@
 import { MUSKELN, uebung } from '../daten/uebungen';
-import type { Lauf, Muskel, Satz, Training, Uebung } from './typen';
+import type { Eintrag, Lauf, Muskel, Satz, Training, Uebung } from './typen';
 import { STUNDE, plusTage, wochenbeginn, wochenZwischen } from './zeit';
 
 /** Anteil des Körpergewichts, den eine Wiederholung bewegt. Grobe Annahmen. */
@@ -15,14 +15,15 @@ export function bewegt(u: Uebung, s: Satz, koerper: number): number {
   const n = u.zeit ? s.wdh / 4 : s.wdh;
   return n * (u.schritt ? s.kg * (u.geraet === 'kurz' || u.geraet === 'kettle' ? 2 : 1) : koerper * anteil(u));
 }
-export const volumen = (t: Training) => t.eintraege.reduce((a, e) => a + e.saetze.reduce((b, s) => b + bewegt(uebung(e.uebung), s, t.koerper), 0), 0);
+export const eintragKg = (e: Eintrag, koerper: number) => { const u = uebung(e.uebung); return e.saetze.reduce((b, s) => b + (e.fremd && s.kg && !u.schritt ? s.kg * s.wdh : bewegt(u, s, koerper)), 0); };
+export const volumen = (t: Training) => t.eintraege.reduce((a, e) => a + eintragKg(e, t.koerper), 0);
 export const satzZahl = (t: Training) => t.eintraege.reduce((a, e) => a + e.saetze.length, 0);
 
 /** Geschätzte Maximalkraft nach Epley, Reserve eingerechnet. Über 12 Wiederholungen wird die Schätzung unbrauchbar. */
 export const e1rm = (s: Satz) => { const n = s.wdh + s.rir; return s.kg <= 0 || s.wdh < 1 || n > 15 ? 0 : n === 1 ? s.kg : s.kg * (1 + n / 30); };
 export interface Punkt { t: number; wert: number }
 export function kraftkurve(trainings: Training[], id: string): Punkt[] {
-  return trainings.flatMap((t) => { const w = Math.max(0, ...t.eintraege.filter((e) => e.uebung === id).flatMap((e) => e.saetze.map(e1rm))); return w ? [{ t: t.beginn, wert: w }] : []; });
+  return trainings.flatMap((t) => { const w = Math.max(0, ...t.eintraege.filter((e) => e.uebung === id && !e.fremd).flatMap((e) => e.saetze.map(e1rm))); return w ? [{ t: t.beginn, wert: w }] : []; });
 }
 /** Trend der letzten 10 Wochen, abgeflacht weitergeschrieben. Erst ab 4 Einheiten über mindestens 2 Wochen. */
 export function prognose(p: Punkt[], wochen = 6): { t: number; wert: number; unsicher: number }[] {
@@ -64,7 +65,7 @@ export function streak(trainings: Training[], tage: number, jetzt: number): { wo
 export interface Rekord { uebung: string; kg: number; wdh: number; e1rm: number; t: number }
 export function rekorde(trainings: Training[]): Rekord[] {
   const best = new Map<string, Rekord>();
-  for (const t of trainings) for (const e of t.eintraege) for (const s of e.saetze) { const w = e1rm(s); if (w > (best.get(e.uebung)?.e1rm ?? 0) + 0.01) best.set(e.uebung, { uebung: e.uebung, kg: s.kg, wdh: s.wdh, e1rm: w, t: t.beginn }); }
+  for (const t of trainings) for (const e of t.eintraege) if (!e.fremd) for (const s of e.saetze) { const w = e1rm(s); if (w > (best.get(e.uebung)?.e1rm ?? 0) + 0.01) best.set(e.uebung, { uebung: e.uebung, kg: s.kg, wdh: s.wdh, e1rm: w, t: t.beginn }); }
   return [...best.values()].sort((a, b) => b.t - a.t);
 }
 /** Übungen, deren Bestwert in dieser Einheit gefallen ist. Der erste Eintrag einer Übung zählt nicht. */

@@ -1,6 +1,6 @@
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 import { GERAETNAME, MUSKELNAME, uebung } from '../daten/uebungen';
-import type { PlanZeile, Profil, Gym, Training } from '../kern/typen';
+import type { Lauf, PlanZeile, Profil, Gym, Training } from '../kern/typen';
 import { kg as kgText } from '../kern/format';
 import { mitGewicht, vorschlag } from '../kern/gewicht';
 import type { Zeile as PZ } from '../kern/plan';
@@ -11,6 +11,8 @@ import { F } from './stil';
 /** Überlappende Standbilder der Übungen */
 export const Reihenbild = ({ zeilen, g = 78, max = 5 }: { zeilen: PlanZeile[]; g?: number; max?: number }) => <View style={{ flexDirection: 'row', justifyContent: 'space-between' }} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>{zeilen.slice(0, max).map((z, i) => <View key={i} style={{ flex: 1, alignItems: 'center' }}><Bild id={z.uebung} g={g} /></View>)}</View>;
 export const Kachel = ({ id, g = 56 }: { id: string; g?: number }) => <View style={{ width: g, height: g, borderRadius: 14, borderCurve: 'continuous', backgroundColor: F.feld, alignItems: 'center', justifyContent: 'center' }}><Bild id={id} g={g - 6} /></View>;
+export const sportZeichen = (art: string): Zeichen => (art === 'Radfahren' ? 'rad2' : art === 'Tennis' ? 'tennis' : ['Laufen', 'Gehen', 'Wandern'].includes(art) ? 'lauf' : 'sport');
+export const sportText = (l: Lauf) => [l.km > 0 && `${kgText(Math.round(l.km * 10) / 10)} km`, l.minuten > 0 && `${l.minuten} Min.`].filter(Boolean).join(' · ');
 export const artText = (id: string) => { const u = uebung(id); return `${MUSKELNAME[u.haupt[0]]} · ${GERAETNAME[u.geraet]}`; };
 export function gewichtText(id: string, trainings: Training[], gym: Gym, p: Profil, jetzt: number) { const u = uebung(id), v = vorschlag(id, trainings, gym, p, jetzt); return { v, text: mitGewicht(u) ? `${kgText(v.kg)} kg` : 'Körpergewicht' }; }
 export function PlanUebung({ z, gym, trainings, profil, jetzt, onPress }: { z: PZ; gym: Gym; trainings: Training[]; profil: Profil; jetzt: number; onPress: () => void }) {

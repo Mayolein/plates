@@ -8,7 +8,7 @@ import { muskelScheibe } from '../../kern/level';
 import { kraftkurve, prognose, rekorde, saetzeJeMuskel, wochen } from '../../kern/statistik';
 import { TAG, datum, datumKurz, relativ } from '../../kern/zeit';
 import { Balken, Info, Karte, Leer, Liste, Reihe, Segment, T, Unterseite, Zeile } from '../../ui/basis';
-import { Kachel, Zahl } from '../../ui/bausteine';
+import { Kachel, Zahl, sportText, sportZeichen } from '../../ui/bausteine';
 import { Linie, Saeulen } from '../../ui/diagramme';
 import { Koerper } from '../../ui/koerper';
 import { F } from '../../ui/stil';
@@ -18,7 +18,7 @@ export default function Statistik() {
   return art === 'kraft' ? <Kraft start={id} /> : art === 'volumen' ? <Volumen /> : art === 'muskeln' ? <Muskeln /> : <Rekorde />;
 }
 function Kraft({ start }: { start?: string }) {
-  const b = useBestand(), zahl = new Map<string, number>(); for (const t of b.trainings) for (const e of t.eintraege) if (uebung(e.uebung).schritt) zahl.set(e.uebung, (zahl.get(e.uebung) ?? 0) + 1);
+  const b = useBestand(), zahl = new Map<string, number>(); for (const t of b.trainings) for (const e of t.eintraege) if (uebung(e.uebung).schritt && !e.fremd) zahl.set(e.uebung, (zahl.get(e.uebung) ?? 0) + 1);
   const l = [...zahl].sort((x, y) => y[1] - x[1]).map(([x]) => x), [id, setId] = useState(start && gibtEs(start) ? start : l[0]), [w, setW] = useState<number | null>(null);
   if (!id) return <Unterseite titel="Kraft"><Leer z="fortschritt" titel="Noch keine Werte" text="Mach ein Training mit Gewichten, dann erscheint hier deine Kurve." /></Unterseite>;
   const p = kraftkurve(b.trainings, id), a = prognose(p), z = w !== null ? p[w] : p.at(-1), best = Math.max(...p.map((x) => x.wert), 0);
@@ -35,7 +35,7 @@ function Volumen() {
   return <Unterseite titel="Bewegtes Gewicht"><Segment name="Zeitraum" wert={n} onWert={(m) => { setN(m); setW(null); }} wahl={[{ w: 12, t: '3 Monate' }, { w: 26, t: '6 Monate' }, { w: 52, t: '1 Jahr' }]} />
     <Karte style={{ gap: 14 }}><View style={{ gap: 2 }}><Reihe luft={8}><T art="unter" f={F.text2}>{i === n - 1 ? 'Diese Woche' : `Woche ab ${datum(x.beginn)}`}</T><Info id="volumen" /></Reihe><T art="gross" zahlen rund>{tonnen(x.kg)}</T><T art="unter" f={F.text2}>{mz(x.einheiten, 'Training', 'Trainings')}{x.minuten >= 1 ? ` · ${Math.round(x.minuten)} Min.` : ''}</T></View><Saeulen werte={l.map((y) => y.kg)} namen={l.map((y) => datumKurz(y.beginn))} wahl={w} onWahl={setW} form={(v) => `${kg(Math.round(v / 100) / 10)} t`} h={200} /></Karte>
     <Karte><Reihe><Zahl wert={tonnen(schnitt)} name="Schnitt je Trainingswoche" /><Zahl wert={tonnen(Math.max(...l.map((y) => y.kg)))} name="stärkste Woche" /></Reihe></Karte>
-    {laeufe.length > 0 && <Liste titel="Läufe in dieser Woche">{laeufe.map((y) => <Zeile key={y.id} z={y.art === 'Radfahren' ? 'rad2' : 'lauf'} titel={y.art} unter={datum(y.beginn)} wert={`${kg(Math.round(y.km * 10) / 10)} km · ${y.minuten} Min.`} />)}</Liste>}
+    {laeufe.length > 0 && <Liste titel="Ausdauer in dieser Woche">{laeufe.map((y) => <Zeile key={y.id} z={sportZeichen(y.art)} titel={y.art} unter={datum(y.beginn)} wert={sportText(y)} />)}</Liste>}
   </Unterseite>;
 }
 function Muskeln() {

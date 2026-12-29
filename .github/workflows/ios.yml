@@ -1,3 +1,4 @@
+# Startet nur von Hand, weil Mac-Minuten Geld aus dem Freikontingent kosten. Vorher prüft ein Linux-Rechner den Code.
 name: iPhone-App bauen
 on:
   workflow_dispatch:
@@ -10,9 +11,31 @@ on:
 permissions: { contents: read }
 concurrency: { group: ios, cancel-in-progress: false }
 jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Zugangsdaten vorhanden?
+        env:
+          ZIEL: ${{ inputs.ziel }}
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          [ "$ZIEL" = testflight ] || exit 0
+          for v in TEAM KEY_ID ISSUER KEY_P8; do [ -n "${!v}" ] || { echo "::error::Es fehlt ein Geheimnis: $v. Siehe README."; exit 1; }; done
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npx expo export -p ios --output-dir /tmp/ios
   bauen:
+    needs: pruefen
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,6 +43,8 @@ jobs:
       - run: npm ci
       - name: Buildnummer setzen
         run: node -e "const f='app.json',c=JSON.parse(require('fs').readFileSync(f));c.expo.ios.buildNumber='${{ github.run_number }}';require('fs').writeFileSync(f,JSON.stringify(c,null,2))"
+      - uses: actions/cache@v4
+        with: { path: ~/Library/Caches/CocoaPods, key: "pods-${{ hashFiles('package-lock.json') }}", restore-keys: pods- }
       - name: iOS-Projekt erzeugen
         run: npx expo prebuild -p ios --no-install && cd ios && pod install
 
@@ -47,7 +72,6 @@ jobs:
           KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
           set -o pipefail
-          for v in TEAM KEY_ID ISSUER KEY_P8; do [ -n "${!v}" ] || { echo "Es fehlt ein Geheimnis: $v. Siehe README."; exit 1; }; done
           KEY="$RUNNER_TEMP/key.p8"; (umask 077; printf '%s\n' "$KEY_P8" > "$KEY"); trap 'rm -f "$KEY"' EXIT
           AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER")
           xcodebuild archive -workspace ios/Scheibe.xcworkspace -scheme Scheibe -configuration Release -destination 'generic/platform=iOS' -archivePath build/Scheibe.xcarchive DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic "${AUTH[@]}" | tee xcodebuild.log | grep -E "error:|ARCHIVE" || (tail -80 xcodebuild.log; exit 1)

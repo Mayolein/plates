@@ -66,7 +66,7 @@ export function einstieg(u: Uebung, p: Profil, gym?: Gym): number {
 
 export interface Vorschlag { kg: number; /** angepeilte Wiederholungen */ ziel: number; wdh: [number, number]; art: 'start' | 'test' | 'hoch' | 'gleich' | 'runter' | 'pause' | 'deckel' | 'koerper'; kurz: string; grund: string; test: boolean; pause: Pause | null; sonst?: number }
 type Alt = { t: Training; e: Eintrag };
-export const verlauf = (trainings: Training[], id: string): Alt[] => trainings.flatMap((t) => t.eintraege.filter((e) => e.uebung === id && e.saetze.length).map((e) => ({ t, e })));
+export const verlauf = (trainings: Training[], id: string): Alt[] => trainings.flatMap((t) => t.eintraege.filter((e) => e.uebung === id && !e.fremd && e.saetze.length).map((e) => ({ t, e })));
 
 export function vorschlag(id: string, trainings: Training[], gym: Gym, p: Profil, jetzt: number): Vorschlag {
   const u = uebung(id), alle = verlauf(trainings, id), hier = gymGebunden(u) ? alle.filter((x) => x.t.gym === gym.id) : alle, basis = hier.length ? hier : alle;

@@ -6,6 +6,7 @@ import { useBestand } from '../../../dienste/speicher';
 import { koerperKg } from '../../../kern/bestand';
 import { bedarf } from '../../../kern/ernaehrung';
 import { kg, zahl } from '../../../kern/format';
+import { sportText, sportZeichen } from '../../../ui/bausteine';
 import { erholung, type Zustand } from '../../../kern/statistik';
 import { TAG, relativ, tagKey } from '../../../kern/zeit';
 import { Balken, Dehn, Icon, Info, Karte, Knopf, Liste, Reihe, Segment, Seite, T, Tipp, Zeile } from '../../../ui/basis';
@@ -27,7 +28,7 @@ export default function KoerperSeite() {
     <Karte style={{ gap: 16 }}><Reihe luft={8}><T art="kopf">Essen heute</T><Info id="kalorien" /><Dehn />{bd.gelernt && <T art="fuss" f={F.text2}>aus deinem Verlauf</T>}</Reihe>
       <Wert n="Kalorien" ist={kcal} soll={bd.ziel} e="kcal" /><Wert n="Eiweiß" ist={ew} soll={bd.eiweiss} e="g" /><Knopf testID="essen" art="grau" z="plus" titel="Essen eintragen" onPress={() => r.push('/essen')} /></Karte>
     <Tipp testID="gewicht-karte" accessibilityLabel="Körpergewicht eintragen" onPress={() => r.push('/gewicht')}><Karte style={{ gap: 12 }}><Reihe><T art="kopf">Körpergewicht</T><Dehn /><Icon z="plus" g={18} f={F.akzent} dick="semibold" /></Reihe><Reihe style={{ alignItems: 'flex-end' }}><View style={{ flex: 1 }}><T art="titel1" zahlen rund>{kg(koerperKg(b))} kg</T><T art="fuss" f={F.text2}>{w.length ? relativ(new Date(w.at(-1)!.tag + 'T12:00').getTime(), jetzt) : 'aus deinem Profil'}</T></View>{w.length > 1 && <View style={{ width: 150 }}><Mini werte={w.map((x) => x.kg)} h={50} /></View>}</Reihe></Karte></Tipp>
-    <Liste titel="Ausdauer">{laeufe.length ? laeufe.map((l) => <Zeile key={l.id} z={l.art === 'Radfahren' ? 'rad2' : 'lauf'} titel={l.art} unter={relativ(l.beginn, jetzt)} wert={`${kg(Math.round(l.km * 10) / 10)} km · ${l.minuten} Min.`} />) : <Zeile z="health" titel={b.einst.health ? 'Keine Läufe in den letzten 14 Tagen' : 'Läufe aus Apple Health'} unter={b.einst.health ? undefined : 'Garmin Connect legt sie dort ab'} onPress={b.einst.health ? undefined : () => r.push('/einstellungen')} />}</Liste>
+    <Liste titel="Ausdauer">{laeufe.length ? laeufe.map((l) => <Zeile key={l.id} z={sportZeichen(l.art)} titel={l.art} unter={relativ(l.beginn, jetzt)} wert={sportText(l)} />) : <Zeile z="health" titel={b.einst.health ? 'Keine Läufe in den letzten 14 Tagen' : 'Läufe aus Apple Health'} unter={b.einst.health ? undefined : 'Garmin Connect legt sie dort ab'} onPress={b.einst.health ? undefined : () => r.push('/einstellungen')} />}</Liste>
   </Seite>;
 }
 const Wert = ({ n, ist, soll, e }: { n: string; ist: number; soll: number; e: string }) => <View style={{ gap: 7 }}><Reihe style={{ alignItems: 'baseline' }}><T art="unter" f={F.text2} style={{ flex: 1 }}>{n}</T><T fett zahlen>{zahl(ist)}</T><T art="unter" f={F.text2} zahlen>von {zahl(soll)} {e}</T></Reihe><Balken anteil={ist / soll} name={n} /></View>;

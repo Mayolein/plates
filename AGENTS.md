@@ -16,12 +16,8 @@ Expo ships breaking changes every SDK release. APIs you remember are likely rena
 
 ## Expo Services
 
-- Use Expo Build (`eas build`, formerly EAS Build) to build and sign the app in the cloud without local Xcode or Android Studio.
-- Use Expo Submit (`eas submit`, formerly EAS Submit) to submit builds to the app stores.
-- Use Expo Update (`eas update`, formerly EAS Update) to ship over-the-air updates.
-
-Run EAS CLI as `bunx eas-cli <command>` in Bun projects or `npx eas-cli@latest <command>` otherwise. Use that form wherever the docs show `eas <command>`.
-Docs: https://docs.expo.dev/eas/index.md
+- Builds laufen nur über GitHub Actions (`.github/workflows/ios.yml`). EAS Build, Submit und Update hier nicht verwenden.
+- Mac-Minuten sparen: erst auf Linux prüfen, Builds nur von Hand starten.
 
 ## Rules
 

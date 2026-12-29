@@ -1,6 +1,6 @@
 import { MUSKELN, uebung } from '../daten/uebungen';
 import type { Muskel, Training } from './typen';
-import { bewegt, e1rm, neueRekorde, volumen } from './statistik';
+import { e1rm, eintragKg, neueRekorde, volumen } from './statistik';
 import { tageZwischen, wochenbeginn } from './zeit';
 
 export const JE_LEVEL = 25_000;
@@ -28,10 +28,10 @@ export function fortschritt(trainings: Training[], tage: number): Fortschritt {
   const best = new Map<string, number>();
   trainings.forEach((t, i) => {
     let rekord = false; const hier = new Map<string, number>();
-    for (const e of t.eintraege) for (const s of e.saetze) hier.set(e.uebung, Math.max(hier.get(e.uebung) ?? 0, e1rm(s)));
+    for (const e of t.eintraege) if (!e.fremd) for (const s of e.saetze) hier.set(e.uebung, Math.max(hier.get(e.uebung) ?? 0, e1rm(s)));
     for (const [id, w] of hier) { if (!w) continue; const a = best.get(id); if (a && w > a + 0.05) rekord = true; best.set(id, Math.max(a ?? 0, w)); }
     const kg = volumen(t), b = boni(trainings.slice(0, i), t, tage, rekord); total += kg + summe(b); jeTraining.set(t.id, { kg, boni: b });
-    for (const e of t.eintraege) { const u = uebung(e.uebung); muskeln[u.haupt[0]] += e.saetze.reduce((a, s) => a + bewegt(u, s, t.koerper), 0); }
+    for (const e of t.eintraege) muskeln[uebung(e.uebung).haupt[0]] += eintragKg(e, t.koerper);
   });
   return { ...stand(total), muskeln, jeTraining };
 }
@@ -53,7 +53,7 @@ export function bisLevel(rest: number, trainings: Training[], f: Fortschritt, ge
 export interface Abzeichen { id: string; name: string; text: string; da: boolean; anteil: number }
 export function abzeichen(trainings: Training[], f: Fortschritt, streakRekord: number): Abzeichen[] {
   const n = trainings.length, gyms = new Set(trainings.map((t) => t.gym)).size, comeback = trainings.some((t, i) => i > 0 && tageZwischen(trainings[i - 1].beginn, t.beginn) >= 14);
-  const max = (id: string) => Math.max(0, ...trainings.flatMap((t) => t.eintraege.filter((e) => e.uebung === id).flatMap((e) => e.saetze.filter((s) => s.wdh > 0).map((s) => s.kg))));
+  const max = (id: string) => Math.max(0, ...trainings.flatMap((t) => t.eintraege.filter((e) => e.uebung === id && !e.fremd).flatMap((e) => e.saetze.filter((s) => s.wdh > 0).map((s) => s.kg))));
   const z = (id: string, name: string, text: string, ist: number, soll: number): Abzeichen => ({ id, name, text, da: ist >= soll, anteil: Math.min(1, ist / soll) });
   return [
     z('erstes', 'Erster Satz', 'Dein erstes Training', n, 1), z('zehn', 'Zehnerpack', '10 Trainings', n, 10), z('fuenfzig', 'Stammgast', '50 Trainings', n, 50),

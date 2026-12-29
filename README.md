@@ -16,6 +16,7 @@ npm ci
 npm test            # Logik
 npm run typecheck
 npx expo start --web   # Vorschau im Browser
+node tests/klick/plan.mjs   # Klicktests, siehe tests/klick/lib.mjs
 ```
 
 ## iPhone-Build über GitHub (kein Mac nötig)
@@ -27,7 +28,9 @@ Actions → „iPhone-App bauen“ → Run workflow.
    - Unter Benutzer und Zugriff → Integrationen einen API-Schlüssel mit der Rolle Admin erstellen.
    - Im Repository unter Settings → Secrets and variables → Actions anlegen: `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (ganzer Inhalt der .p8-Datei). Nie in den Code schreiben.
 
-Kosten: In privaten Repositories zählen macOS-Minuten gegen das Freikontingent von GitHub.
+Kosten: In privaten Repositories zählen macOS-Minuten gegen das Freikontingent von GitHub. Deshalb startet der Build nur von Hand, und Tests laufen vorher auf Linux.
+
+Persönliche Trainingsdaten gehören nicht ins Repository. Der Import-Test mit einer echten Datei läuft über `LIFTOFF=/pfad/datei.csv`.
 
 ## Quellen
 Bewegungen: [free-exercise-3d](https://github.com/webmatehq/free-exercise-3d) (CC0), Körper: MakeHuman (CC0). Rudern mit Band, Pike-Liegestütze, Nordic Curls, Wadenheben einbeinig und Hip Thrust einbeinig sind eigene Bewegungen.

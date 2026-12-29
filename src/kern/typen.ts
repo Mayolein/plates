@@ -22,7 +22,7 @@ export type Ausstattung = 'lang' | 'kurz' | 'kabel' | 'masch' | 'stange' | 'kett
 export interface Gym { id: string; name: string; hat: Ausstattung[]; /** schwerste Kurzhantel in kg */ kurzMax?: number }
 
 export interface Satz { kg: number; wdh: number; /** Wiederholungen in Reserve, 0 bis 4 */ rir: number; zeit: number }
-export interface Eintrag { uebung: string; saetze: Satz[] }
+export interface Eintrag { uebung: string; saetze: Satz[]; /** importierter Name, wenn es hier nur eine ähnliche Übung gibt. Zählt für Muskeln und Level, nicht für Gewichte und Bestwerte */ fremd?: string }
 export interface Training {
   id: string; name: string; einheit: number | null; beginn: number; ende: number; gym: string;
   eintraege: Eintrag[]; /** Körpergewicht an dem Tag, für Übungen ohne Gerät */ koerper: number;

@@ -2,6 +2,7 @@ name: Prüfen
 on:
   push: { branches: [main] }
   pull_request:
+concurrency: { group: "pruefen-${{ github.ref }}", cancel-in-progress: true }
 permissions: { contents: read }
 jobs:
   pruefen:

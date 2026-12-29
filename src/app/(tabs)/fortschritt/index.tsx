@@ -16,7 +16,7 @@ import { useJetzt } from '../../../ui/zeitgeber';
 export default function Fortschritt() {
   const b = useBestand(), r = useRouter(), jetzt = useJetzt(), t = b.trainings, f = levelStand(b);
   const d = useMemo(() => {
-    const zahl = new Map<string, number>(); for (const x of t) for (const e of x.eintraege) if (uebung(e.uebung).schritt) zahl.set(e.uebung, (zahl.get(e.uebung) ?? 0) + 1);
+    const zahl = new Map<string, number>(); for (const x of t) for (const e of x.eintraege) if (uebung(e.uebung).schritt && !e.fremd) zahl.set(e.uebung, (zahl.get(e.uebung) ?? 0) + 1);
     const lieb = [...zahl].sort((x, y) => y[1] - x[1])[0]?.[0], tage = new Map<string, number>(); for (const x of t) tage.set(tagKey(x.beginn), (tage.get(tagKey(x.beginn)) ?? 0) + volumen(x));
     return { lieb, k: lieb ? kraftkurve(t, lieb) : [], w: wochen(t, 12, jetzt), rek: rekorde(t), tage, s: saetzeJeMuskel(t, jetzt - 28 * TAG, jetzt + TAG) };
   }, [t, tagKey(jetzt)]);

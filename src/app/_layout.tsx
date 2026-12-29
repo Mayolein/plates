@@ -23,7 +23,7 @@ export default function Wurzel() {
         <Stack.Screen name="fertig/[id]" options={{ headerShown: false, gestureEnabled: false }} />
         <Stack.Screen name="anpassen/[i]" options={{ presentation: 'modal' }} />
         <Stack.Screen name="auswahl" options={{ presentation: 'modal' }} />
-        {['einheit/[i]', 'uebung/[id]', 'uebungen', 'gym/[id]', 'gyms', 'statistik/[art]', 'level', 'verlauf', 'einstellungen', 'profil', 'quellen'].map((n) => <Stack.Screen key={n} name={n} />)}
+        {['einheit/[i]', 'uebung/[id]', 'uebungen', 'gym/[id]', 'gyms', 'statistik/[art]', 'level', 'verlauf', 'einstellungen', 'profil', 'quellen', 'liftoff'].map((n) => <Stack.Screen key={n} name={n} />)}
         <Stack.Screen name="info/[id]" options={blatt()} />
         <Stack.Screen name="gymwahl" options={blatt()} />
         <Stack.Screen name="ablauf" options={blatt([0.7, 1])} />

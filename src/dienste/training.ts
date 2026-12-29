@@ -4,6 +4,7 @@ import { uebung } from '../daten/uebungen';
 import { kg as kgText } from '../kern/format';
 import { mitGewicht } from '../kern/gewicht';
 import type { PlanZeile, Satz } from '../kern/typen';
+import { VON_LIFTOFF, ohneDoppelte } from '../kern/liftoff';
 import { tagKey } from '../kern/zeit';
 import * as health from './health';
 import * as pause from './pause';
@@ -66,6 +67,6 @@ export async function abgleich() {
   if (!hole().einst.health || !health.verfuegbar() || gleicht) return; gleicht = true;
   try {
     await health.verbinde(); const ab = Date.now() - 365 * 86_400_000, [l, w] = await Promise.all([health.holeLaeufe(ab), health.holeGewicht(ab)]);
-    setze((b) => ({ laeufe: [...new Map([...b.laeufe.filter((x) => x.beginn < ab), ...l].map((x) => [x.id, x])).values()].sort((p, q) => p.beginn - q.beginn), wiegen: [...new Map([...w, ...b.wiegen].map((x) => [x.tag, x])).values()].sort((p, q) => p.tag.localeCompare(q.tag)) }));
+    setze((b) => ({ laeufe: [...new Map([...b.laeufe.filter((x) => x.beginn < ab && !x.id.startsWith(VON_LIFTOFF)), ...ohneDoppelte(b.laeufe.filter((x) => x.id.startsWith(VON_LIFTOFF)), l), ...l].map((x) => [x.id, x])).values()].sort((p, q) => p.beginn - q.beginn), wiegen: [...new Map([...w, ...b.wiegen].map((x) => [x.tag, x])).values()].sort((p, q) => p.tag.localeCompare(q.tag)) }));
   } catch (e) { console.warn('Health', e); } finally { gleicht = false; }
 }
