@@ -3,15 +3,20 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { Stack, useRouter } from 'expo-router';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
-import { Children, Fragment, type ReactNode } from 'react';
+import { Children, Fragment, useEffect, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, type PressableProps, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
+import { Auftritt, Plopp, RollenRahmen, SCHNELL, WEICH, ruhig, useDran, useRollen, useZaehler } from './bewegung';
 import { F, R, RAND, SCHRIFT, TEXT, WEB, type TextArt } from './stil';
 
 export function T({ art = 'text', f = F.text, fett, mitte, zahlen, rund, style, ...p }: TextProps & { art?: TextArt; f?: string; fett?: boolean; mitte?: boolean; /** Ziffern gleich breit */ zahlen?: boolean; rund?: boolean }) {
   return <Text maxFontSizeMultiplier={1.5} accessibilityRole={art === 'gross' || art.startsWith('titel') ? 'header' : undefined} {...p}
     style={[TEXT[art] as TextStyle, { color: f, fontFamily: rund && !WEB ? 'ui-rounded' : SCHRIFT }, fett && { fontWeight: '600' }, mitte && { textAlign: 'center' }, zahlen && { fontVariant: ['tabular-nums'] }, style]} />;
 }
+
+/** Zahl, die hochzählt. VoiceOver liest gleich den Endwert. */
+export function Zaehl({ wert, form, dauer, ...p }: Omit<Parameters<typeof T>[0], 'children'> & { wert: number; form: (n: number) => string; dauer?: number }) { const n = useZaehler(wert, dauer); return <T zahlen accessibilityLabel={form(wert)} {...p}>{form(n)}</T>; }
 
 /** SF Symbols auf dem iPhone, Material-Zeichen in der Browser-Vorschau */
 const ZEICHEN = {
@@ -34,9 +39,11 @@ export function Icon({ z, g = 20, f = F.text, dick = 'medium', style }: { z: Zei
 export const tick = () => { if (!WEB) void Haptics.selectionAsync(); };
 export const geschafft = () => { if (!WEB) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); };
 
-/** Antippen: kurz abdunkeln, wie bei iOS-Listen */
-export function Tipp({ style, children, ...p }: Omit<PressableProps, 'style' | 'children'> & { style?: StyleProp<ViewStyle>; children?: ReactNode }) {
-  return <Pressable accessibilityRole="button" {...p} style={({ pressed }) => [style, pressed && { opacity: 0.6 }, p.disabled ? { opacity: 0.35 } : null]}>{children}</Pressable>;
+const DruckFlaeche = Animated.createAnimatedComponent(Pressable);
+/** Antippen: gibt leicht nach und dunkelt ab. fest = ohne Nachgeben, für Liquid Glass, das selbst reagiert */
+export function Tipp({ style, children, fest, ...p }: Omit<PressableProps, 'style' | 'children'> & { style?: StyleProp<ViewStyle>; children?: ReactNode; fest?: boolean }) {
+  const still = ruhig(), d = useSharedValue(0), s = useAnimatedStyle(() => ({ opacity: 1 - d.value * 0.3, transform: [{ scale: fest || still ? 1 : 1 - d.value * 0.035 }] }));
+  return <DruckFlaeche accessibilityRole="button" {...p} onPressIn={(e) => { d.value = withTiming(1, { duration: 90 }); p.onPressIn?.(e); }} onPressOut={(e) => { d.value = withSpring(0, SCHNELL); p.onPressOut?.(e); }} style={[style, s, p.disabled ? { opacity: 0.35 } : null]}>{children}</DruckFlaeche>;
 }
 
 const GLAS = !WEB && isLiquidGlassAvailable();
@@ -57,7 +64,7 @@ export function Knopf({ titel, z, onPress, art = 'voll', aus, style, testID }: {
 /** Runder Knopf, mindestens 44 Punkte Trefferfläche */
 export function Rund({ z, name, onPress, g = 44, f = F.text, grund = F.feld, glas, testID, aus }: { z: Zeichen; name: string; onPress: () => void; g?: number; f?: string; grund?: string; glas?: boolean; testID?: string; aus?: boolean }) {
   const s: ViewStyle = { width: g, height: g, borderRadius: g / 2, alignItems: 'center', justifyContent: 'center' }, i = <Icon z={z} f={f} g={g * 0.42} dick="semibold" />;
-  return <Tipp disabled={aus} accessibilityLabel={name} testID={testID} onPress={onPress} hitSlop={Math.max(0, (44 - g) / 2)}>{glas ? <Glas tippbar style={s}>{i}</Glas> : <View style={[s, { backgroundColor: grund }]}>{i}</View>}</Tipp>;
+  return <Tipp fest={glas} disabled={aus} accessibilityLabel={name} testID={testID} onPress={onPress} hitSlop={Math.max(0, (44 - g) / 2)}>{glas ? <Glas tippbar style={s}>{i}</Glas> : <View style={[s, { backgroundColor: grund }]}>{i}</View>}</Tipp>;
 }
 /** Erklärungen stehen hinter dem kleinen i */
 export function Info({ id, name = 'Erklärung' }: { id: string; name?: string }) {
@@ -68,8 +75,11 @@ export const Reihe = ({ children, style, luft = 10 }: { children: ReactNode; sty
 export const Dehn = () => <View style={{ flex: 1 }} />;
 
 export function Segment<W extends string | number>({ wahl, wert, onWert, name }: { wahl: { w: W; t: string }[]; wert: W; onWert: (w: W) => void; name?: string }) {
+  const nr = Math.max(0, wahl.findIndex((x) => x.w === wert)), p = useSharedValue(nr); useEffect(() => { p.value = withSpring(nr, SCHNELL); }, [nr]);
+  const pille = useAnimatedStyle(() => ({ left: `${(p.value * 100) / wahl.length}%` }));
   return <View accessibilityRole="tablist" accessibilityLabel={name} style={{ flexDirection: 'row', backgroundColor: F.karte, borderRadius: 22, padding: 3 }}>
-    {wahl.map((x) => { const an = x.w === wert; return <Pressable key={String(x.w)} accessibilityRole="tab" accessibilityLabel={x.t} accessibilityState={{ selected: an }} aria-selected={an} onPress={() => { tick(); onWert(x.w); }} style={{ flex: 1, minHeight: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 19, backgroundColor: an ? F.feld2 : 'transparent', paddingHorizontal: 6 }}><T art="unter" fett={an} f={an ? F.text : F.text2} numberOfLines={1}>{x.t}</T></Pressable>; })}
+    <View pointerEvents="none" style={{ position: 'absolute', left: 3, right: 3, top: 3, bottom: 3 }}><Animated.View style={[{ position: 'absolute', top: 0, bottom: 0, width: `${100 / wahl.length}%`, borderRadius: 19, backgroundColor: F.feld2 }, pille]} /></View>
+    {wahl.map((x) => { const an = x.w === wert; return <Pressable key={String(x.w)} accessibilityRole="tab" accessibilityLabel={x.t} accessibilityState={{ selected: an }} aria-selected={an} onPress={() => { tick(); onWert(x.w); }} style={{ flex: 1, minHeight: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 19, paddingHorizontal: 6 }}><T art="unter" fett={an} f={an ? F.text : F.text2} numberOfLines={1}>{x.t}</T></Pressable>; })}
   </View>;
 }
 
@@ -90,26 +100,27 @@ export function Zeile({ titel, unter, wert, z, zf = F.text, links, rechts, onPre
   return onPress ? <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={name ?? [titel, unter, wert].filter(Boolean).join(', ')} accessibilityState={{ selected: haken }} onPress={onPress} style={({ pressed }) => [s, pressed && { backgroundColor: F.feld }]}>{innen}</Pressable> : <View style={s}>{innen}</View>;
 }
 
+const nacheinander = (c: ReactNode) => Children.toArray(c).map((k, i) => <Auftritt key={(k as { key?: string }).key ?? i} nach={Math.min(i, 5) * 60}>{k}</Auftritt>);
 /** Hauptseite eines Tabs mit großem Titel. Auf dem iPhone kommt der Titel von der echten Navigationsleiste. */
 export function Seite({ titel, rechts, children, unter = 40 }: { titel: string; rechts?: { z: Zeichen; name: string; onPress: () => void }[]; children: ReactNode; unter?: number }) {
-  const oben = useSafeAreaInsets().top;
+  const oben = useSafeAreaInsets().top, { wert, rolle } = useRollen();
   return <>
     <Stack.Screen options={{ title: titel }} />
     {!WEB && rechts?.length ? <Stack.Toolbar placement="right">{rechts.map((k) => <Stack.Toolbar.Button key={k.name} icon={sf(k.z)} accessibilityLabel={k.name} onPress={k.onPress} />)}</Stack.Toolbar> : null}
-    <ScrollView contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" style={{ backgroundColor: F.grund }} contentContainerStyle={{ padding: RAND, paddingTop: WEB ? oben + 24 : 8, paddingBottom: WEB ? unter + 90 : unter, gap: 16 }}>
+    <ScrollView {...rolle} contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" style={{ backgroundColor: F.grund }} contentContainerStyle={{ padding: RAND, paddingTop: WEB ? oben + 24 : 8, paddingBottom: WEB ? unter + 90 : unter, gap: 16 }}>
       {WEB && <Reihe style={{ minHeight: 44 }}><T art="gross" style={{ flex: 1 }}>{titel}</T>{rechts?.map((k) => <Rund key={k.name} z={k.z} name={k.name} onPress={k.onPress} glas />)}</Reihe>}
-      {children}
+      <RollenRahmen value={wert}>{nacheinander(children)}</RollenRahmen>
     </ScrollView>
   </>;
 }
 /** Geöffnete Unterseite */
-export function Unterseite({ titel, rechts, children, fuss, luft = 20 }: { titel: string; rechts?: { z: Zeichen; name: string; onPress: () => void }[]; children: ReactNode; fuss?: ReactNode; luft?: number }) {
-  const { top, bottom } = useSafeAreaInsets(), r = useRouter();
+export function Unterseite({ titel, rechts, children, fuss, luft = 20, lebt }: { /** Teile kommen nacheinander herein */ lebt?: boolean; titel: string; rechts?: { z: Zeichen; name: string; onPress: () => void }[]; children: ReactNode; fuss?: ReactNode; luft?: number }) {
+  const { top, bottom } = useSafeAreaInsets(), r = useRouter(), { wert, rolle } = useRollen();
   return <View style={{ flex: 1, backgroundColor: F.grund }}>
     <Stack.Screen options={{ title: titel, headerShown: !WEB }} />
     {!WEB && rechts?.length ? <Stack.Toolbar placement="right">{rechts.map((k) => <Stack.Toolbar.Button key={k.name} icon={sf(k.z)} accessibilityLabel={k.name} onPress={k.onPress} />)}</Stack.Toolbar> : null}
     {WEB && <Reihe style={{ paddingTop: top + 14, paddingHorizontal: RAND, paddingBottom: 6 }}><View style={{ transform: [{ scaleX: -1 }] }}><Rund glas z="weiter" name="Zurück" onPress={() => (r.canGoBack() ? r.back() : r.replace('/'))} /></View><T art="kopf" mitte numberOfLines={1} style={{ flex: 1 }}>{titel}</T>{rechts?.length ? rechts.map((k) => <Rund key={k.name} glas z={k.z} name={k.name} onPress={k.onPress} />) : <View style={{ width: 44 }} />}</Reihe>}
-    <ScrollView contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ padding: RAND, paddingTop: 10, paddingBottom: (fuss ? 110 : 40) + bottom, gap: luft }}>{children}</ScrollView>
+    <ScrollView {...rolle} contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ padding: RAND, paddingTop: 10, paddingBottom: (fuss ? 110 : 40) + bottom, gap: luft }}><RollenRahmen value={wert}>{lebt ? nacheinander(children) : children}</RollenRahmen></ScrollView>
     {fuss && <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.92)']} locations={[0, 0.6]} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 110 + bottom }} />}
     {fuss && <View pointerEvents="box-none" style={{ position: 'absolute', left: RAND, right: RAND, bottom: Math.max(16, bottom) }}>{fuss}</View>}
   </View>;
@@ -125,8 +136,11 @@ export function Blatt({ titel, children, fertig, luft = 16, rollt }: { titel?: s
   return <View style={{ flex: 1, justifyContent: 'flex-end' }}><Pressable accessibilityLabel="Hintergrund" onPress={zu} style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.55)' }]} />
     <Glas style={{ borderTopLeftRadius: 34, borderTopRightRadius: 34, maxHeight: '88%', overflow: 'hidden' }}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: RAND, paddingTop: 16, paddingBottom: 28, gap: luft }}>{innen}</ScrollView></Glas></View>;
 }
-export function Balken({ anteil, f = F.akzent, h = 6, name }: { anteil: number; f?: string; h?: number; name?: string }) {
-  const p = Math.max(0, Math.min(1, anteil));
-  return <View accessibilityRole="progressbar" accessibilityLabel={name} accessibilityValue={{ min: 0, max: 100, now: Math.round(p * 100) }} style={{ height: h, borderRadius: h / 2, backgroundColor: F.feld2, overflow: 'hidden' }}><View style={{ width: `${p * 100}%`, minWidth: p > 0 ? h : 0, height: h, borderRadius: h / 2, backgroundColor: f }} /></View>;
+/** Füllt sich weich. von = Startwert, fliessend = für Werte, die sich ständig ändern, etwa die Pause */
+export function Balken({ anteil, f = F.akzent, h = 6, name, von = 0, fliessend }: { anteil: number; f?: string; h?: number; name?: string; von?: number; fliessend?: boolean }) {
+  const p = Math.max(0, Math.min(1, anteil)), still = ruhig(), dran = useDran(), w = useSharedValue(still ? p : von);
+  useEffect(() => { if (dran) w.value = fliessend ? withTiming(p, { duration: 520, easing: Easing.linear }) : withDelay(w.value === von ? 140 : 0, withTiming(p, { duration: 800, easing: WEICH })); }, [p, dran]);
+  const breite = useAnimatedStyle(() => ({ width: `${w.value * 100}%`, minWidth: w.value > 0 ? h : 0 }));
+  return <View accessibilityRole="progressbar" accessibilityLabel={name} accessibilityValue={{ min: 0, max: 100, now: Math.round(p * 100) }} style={{ height: h, borderRadius: h / 2, backgroundColor: F.feld2, overflow: 'hidden' }}><Animated.View style={[{ height: h, borderRadius: h / 2, backgroundColor: f }, breite]} /></View>;
 }
-export const Leer = ({ z, titel, text, children }: { z: Zeichen; titel: string; text: string; children?: ReactNode }) => <View style={{ alignItems: 'center', gap: 10, paddingVertical: 36, paddingHorizontal: 24 }}><Icon z={z} g={40} f={F.text3} /><T art="titel3" mitte>{titel}</T><T art="unter" f={F.text2} mitte>{text}</T>{children}</View>;
+export const Leer = ({ z, titel, text, children }: { z: Zeichen; titel: string; text: string; children?: ReactNode }) => <View style={{ alignItems: 'center', gap: 10, paddingVertical: 36, paddingHorizontal: 24 }}><Plopp><Icon z={z} g={40} f={z === 'pokal' ? F.akzent : F.text3} /></Plopp><T art="titel3" mitte>{titel}</T><T art="unter" f={F.text2} mitte>{text}</T>{children}</View>;

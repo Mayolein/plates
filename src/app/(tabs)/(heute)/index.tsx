@@ -11,7 +11,8 @@ import { streak } from '../../../kern/statistik';
 import { plusTage, tagKey, wochenbeginn } from '../../../kern/zeit';
 import { Balken, Dehn, Icon, Info, Karte, Knopf, Reihe, Seite, T, Tipp } from '../../../ui/basis';
 import { Marke, Reihenbild, sportZeichen } from '../../../ui/bausteine';
-import { Hantel, Punktscheibe } from '../../../ui/hantel';
+import { Plopp } from '../../../ui/bewegung';
+import { HantelBau, Punktscheibe } from '../../../ui/hantel';
 import { F } from '../../../ui/stil';
 import { useJetzt } from '../../../ui/zeitgeber';
 
@@ -29,9 +30,9 @@ export default function Heute() {
       </Karte>}
     <Tipp accessibilityLabel={`Level ${f.level}, noch ${tonnen(f.rest)} bis Level ${f.level + 1}`} testID="level" onPress={() => r.push('/level')}><Karte style={{ gap: 12 }}>
       <Reihe><T art="titel3">Level {f.level}</T><Dehn /><T art="unter" f={F.text2} zahlen>{kg(f.hantel)} kg</T><Icon z="weiter" g={14} f={F.text3} dick="semibold" /></Reihe>
-      <Hantel kg={f.hantel} hoehe={84} /><Balken anteil={f.anteil} name="Fortschritt bis zum nächsten Level" />
+      <HantelBau kg={f.hantel} hoehe={84} nach={350} /><Balken anteil={f.anteil} name="Fortschritt bis zum nächsten Level" />
       <T art="unter" f={F.text2}>Noch {tonnen(f.rest)} bis Level {f.level + 1}, {b.trainings.length ? 'etwa ' : 'geschätzt '}{mz(noch, 'Training', 'Trainings')}</T></Karte></Tipp>
     <Karte style={{ gap: 16 }}><Reihe luft={8}><Icon z={st.gefroren ? 'frost' : 'flamme'} g={20} f={st.gefroren ? F.linie1 : st.wochen ? F.akzent : F.text3} /><T art="kopf">{st.wochen ? mz(st.wochen, 'Woche', 'Wochen') + ' in Folge' : 'Diese Woche'}</T><Info id="streak" /><Dehn /><T art="unter" f={F.text2} zahlen>{Math.min(st.dieseWoche, 99)} von {p.tage}</T></Reihe>
-      <Reihe luft={0} style={{ justifyContent: 'space-between' }}>{['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((n, k) => { const t = tagKey(plusTage(mo, k)), an = tage.has(t), s = sport.get(t), h = t === tagKey(jetzt); return <View key={n} accessible accessibilityLabel={`${n}${an ? ', trainiert' : ''}${s ? `, ${s}` : ''}`} style={{ alignItems: 'center', gap: 6 }}>{s && !an ? <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: F.feld, alignItems: 'center', justifyContent: 'center' }}><Icon z={sportZeichen(s)} g={20} f={F.linie1} /></View> : <Punktscheibe an={an} g={34} />}<T art="mini" f={h ? F.text : F.text2} fett={h}>{n}</T></View>; })}</Reihe><Knopf testID="sport-dazu" art="grau" z="plus" titel="Sport eintragen" onPress={() => r.push('/sport')} /></Karte>
+      <Reihe luft={0} style={{ justifyContent: 'space-between' }}>{['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((n, k) => { const t = tagKey(plusTage(mo, k)), an = tage.has(t), s = sport.get(t), h = t === tagKey(jetzt); return <View key={n} accessible accessibilityLabel={`${n}${an ? ', trainiert' : ''}${s ? `, ${s}` : ''}`} style={{ alignItems: 'center', gap: 6 }}><Plopp nach={150 + k * 45}>{s && !an ? <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: F.feld, alignItems: 'center', justifyContent: 'center' }}><Icon z={sportZeichen(s)} g={20} f={F.linie1} /></View> : <Punktscheibe an={an} g={34} />}</Plopp><T art="mini" f={h ? F.text : F.text2} fett={h}>{n}</T></View>; })}</Reihe><Knopf testID="sport-dazu" art="grau" z="plus" titel="Sport eintragen" onPress={() => r.push('/sport')} /></Karte>
   </Seite>;
 }

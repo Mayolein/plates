@@ -5,11 +5,11 @@ import type { Lauf, PlanZeile, Profil, Gym, Training } from '../kern/typen';
 import { useBestand } from '../dienste/speicher';
 import { koerperKg } from '../kern/bestand';
 import { kcalText } from '../kern/energie';
-import { kg as kgText } from '../kern/format';
+import { kg as kgText, zahl } from '../kern/format';
 import { mitGewicht, vorschlag } from '../kern/gewicht';
 import { eigener, type SportName } from '../kern/sport';
 import type { Zeile as PZ } from '../kern/plan';
-import { Icon, T, Zeile, type Zeichen } from './basis';
+import { Icon, T, Zaehl, Zeile, type Zeichen } from './basis';
 import { Bild } from './clip';
 import { F } from './stil';
 
@@ -26,6 +26,7 @@ export function PlanUebung({ z, gym, trainings, profil, jetzt, onPress }: { z: P
   return <Zeile links={<Kachel id={u.id} />} titel={u.name} unter={`${z.saetze} × ${v.wdh[0]} bis ${v.wdh[1]}${u.zeit ? ' Sek.' : ''}${z.statt ? ` · statt ${uebung(z.statt).name}` : ''}`} rechts={mitGewicht(u) ? <T zahlen fett f={F.text}>{text}</T> : undefined} pfeil={false} onPress={onPress} />;
 }
 export const Marke = ({ z, text, f = F.text2, style }: { z: Zeichen; text: string; f?: string; style?: StyleProp<ViewStyle> }) => <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 6 }, style]}><Icon z={z} g={16} f={f} /><T art="unter" f={f} numberOfLines={1}>{text}</T></View>;
-export const Zahl = ({ wert, name, style }: { wert: string; name: string; style?: StyleProp<ViewStyle> }) => <View accessible style={[{ flex: 1, gap: 2 }, style]}><T art="titel2" zahlen rund numberOfLines={1} adjustsFontSizeToFit>{wert}</T><T art="fuss" f={F.text2}>{name}</T></View>;
+/** wert als Zahl zählt hoch, form macht den Text daraus */
+export const Zahl = ({ wert, name, style, form = (n) => zahl(n) }: { wert: string | number; form?: (n: number) => string; name: string; style?: StyleProp<ViewStyle> }) => <View accessible style={[{ flex: 1, gap: 2 }, style]}>{typeof wert === 'number' ? <Zaehl wert={wert} form={form} art="titel2" rund numberOfLines={1} adjustsFontSizeToFit /> : <T art="titel2" zahlen rund numberOfLines={1} adjustsFontSizeToFit>{wert}</T>}<T art="fuss" f={F.text2}>{name}</T></View>;
 /** Einträge von Hand lassen sich antippen und ändern, gemessene nicht */
 export function SportZeile({ l, unter }: { l: Lauf; unter: string }) { const r = useRouter(), b = useBestand(); return <Zeile z={sportZeichen(l.art)} zf={F.linie1} titel={l.art} unter={[unter, sportText(l)].filter(Boolean).join(' · ')} wert={kcalText(l, koerperKg(b))} onPress={eigener(l) ? () => r.push({ pathname: '/sport', params: { id: l.id } }) : undefined} />; }
