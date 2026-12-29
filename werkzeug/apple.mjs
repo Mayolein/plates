@@ -13,11 +13,17 @@ if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(ISSUER.trim())) form.pu
 if (TEAM && !/^[A-Z0-9]{10}$/.test(TEAM.trim())) form.push('APPLE_TEAM_ID müsste aus 10 Großbuchstaben und Ziffern bestehen.');
 if (TEAM && TEAM.trim() === KEY_ID.trim()) form.push('APPLE_TEAM_ID und ASC_KEY_ID sind gleich, eine davon ist falsch.');
 if (form.length) { form.forEach((x) => console.log(`::error::${x}`)); process.exit(1); }
-const b = (x) => Buffer.from(JSON.stringify(x)).toString('base64url'), t = Math.floor(Date.now() / 1000), kopf = `${b({ alg: 'ES256', kid: KEY_ID.trim(), typ: 'JWT' })}.${b({ iss: ISSUER.trim(), iat: t - 10, exp: t + 600, aud: 'appstoreconnect-v1' })}`;
-const jwt = `${kopf}.${sign('sha256', Buffer.from(kopf), { key, dsaEncoding: 'ieee-p1363' }).toString('base64url')}`;
+const b = (x) => Buffer.from(JSON.stringify(x)).toString('base64url'), t = Math.floor(Date.now() / 1000);
+const marke = (kid, wer) => { const k = `${b({ alg: 'ES256', kid, typ: 'JWT' })}.${b({ ...wer, iat: t - 10, exp: t + 600, aud: 'appstoreconnect-v1' })}`; return `${k}.${sign('sha256', Buffer.from(k), { key, dsaEncoding: 'ieee-p1363' }).toString('base64url')}`; };
+const jwt = marke(KEY_ID.trim(), { iss: ISSUER.trim() }), geht = async (m) => (await fetch(APPLE_API + '/v1/apps?limit=1', { headers: { authorization: `Bearer ${m}` } })).status !== 401;
+// Häufige Verwechslungen erkennen, damit klar ist, was zu ändern ist
+if (!(await geht(jwt))) {
+  if (TEAM && await geht(marke(TEAM.trim(), { iss: ISSUER.trim() }))) stopp('APPLE_TEAM_ID und ASC_KEY_ID sind vertauscht.');
+  if (await geht(marke(KEY_ID.trim(), { sub: 'user' }))) stopp('Das ist ein persönlicher Schlüssel. Es braucht einen Team-Schlüssel mit der Rolle Admin.');
+  stopp('Apple lehnt den Schlüssel ab. Die Form stimmt, aber ASC_KEY_ID, ASC_ISSUER_ID und die .p8-Datei gehören nicht zusammen, oder der Schlüssel ist noch nicht aktiv oder widerrufen.');
+}
 async function api(pfad, body) {
   const r = await fetch(APPLE_API + pfad, { method: body ? 'POST' : 'GET', headers: { authorization: `Bearer ${jwt}`, 'content-type': 'application/json' }, body: body && JSON.stringify(body) }), x = await r.json().catch(() => ({}));
-  if (r.status === 401) stopp(`Apple lehnt den Schlüssel ab (${(x.errors ?? []).map((e) => e.code).join(', ')}). Die Werte haben die richtige Form, gehören aber nicht zusammen, oder der Schlüssel ist noch nicht aktiv oder widerrufen.`);
   if (!r.ok) stopp(`Apple meldet ${r.status}: ${(x.errors ?? []).map((e) => `${e.title} (${e.code})`).join('; ')}`);
   return x.data;
 }
