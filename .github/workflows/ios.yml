@@ -50,7 +50,7 @@ jobs:
     needs: pruefen
     if: inputs.ziel != 'kennung'
     runs-on: ${{ inputs.mac }}
-    timeout-minutes: 45
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -67,7 +67,7 @@ jobs:
         if: inputs.ziel == 'simulator'
         run: |
           set -o pipefail
-          xcodebuild -workspace ios/Plates.xcworkspace -scheme Plates -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO | tee xcodebuild.log | grep -E "error:|warning: unre|BUILD" || (tail -80 xcodebuild.log; exit 1)
+          xcodebuild -workspace ios/Plates.xcworkspace -scheme Plates -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO | tee xcodebuild.log | grep -E "error:|warning: unre|BUILD" || (tail -80 xcodebuild.log; exit 1)
       - name: Starten und Bild machen
         if: inputs.ziel == 'simulator'
         run: |
