@@ -3,7 +3,8 @@ import { existsSync } from 'node:fs';
 import { ROLLEN, UEBUNGEN, uebung } from '../src/daten/uebungen';
 import type { Gym, Profil, Satz, Training } from '../src/kern/typen';
 import { einstieg, nachSatz, pause, progression, rampe, runde, scheiben, schritt, vorschlag } from '../src/kern/gewicht';
-import { PROGRAMME, alternativen, fuerGym, geht, minuten, naechsteEinheit, naechsteTermine } from '../src/kern/plan';
+import { einheit, pruefe } from '../src/kern/bestand';
+import { PPL, PROGRAMME, programm, alternativen, fuerGym, geht, minuten, naechsteEinheit, naechsteTermine } from '../src/kern/plan';
 import { bewegt, e1rm, erholung, neueRekorde, prognose, rekorde, saetzeJeMuskel, streak, volumen, wochen } from '../src/kern/statistik';
 import { abzeichen, bisLevel, boni, fortschritt, hantelKg, muskelScheibe, stand } from '../src/kern/level';
 import { bedarf, grundumsatz } from '../src/kern/ernaehrung';
@@ -94,7 +95,18 @@ describe('Plan', () => {
     }
   });
   it('Alternativen passen zum Muskel und enthalten nie sich selbst', () => { for (const u of UEBUNGEN) { const a = alternativen(u.id, G); expect(a.some((x) => x.id === u.id)).toBe(false); } expect(alternativen(BANK, H)[0].id).toBe('dumbbell-bench-press'); });
-  it('dreht die Einheiten reihum und ignoriert freie Trainings', () => { expect(naechsteEinheit([], 3)).toBe(0); expect(naechsteEinheit([T(3, {}, 'a', 2)], 3)).toBe(0); expect(naechsteEinheit([T(3, {}, 'a', 1), T(1, {}, 'a', null)], 3)).toBe(2); expect(naechsteEinheit([T(3, {}, 'a', 3)], 2)).toBeLessThan(2); });
+  it('dreht die Einheiten reihum und ignoriert freie Trainings und andere Pläne', () => {
+    const N = (d: number, name: string, e: number | null) => ({ ...T(d, {}, 'a', e), name }), drei = { tage: 3 } as const, ppl = { tage: 2, split: 'ppl' } as const;
+    expect(naechsteEinheit([], drei)).toBe(0); expect(naechsteEinheit([N(3, 'Ganzkörper', 2)], drei)).toBe(0); expect(naechsteEinheit([N(3, 'Unterkörper', 1), N(1, 'Freies Training', null)], drei)).toBe(2);
+    expect(naechsteEinheit([N(3, 'Ganzkörper A', 0)], ppl)).toBe(0); expect(naechsteEinheit([N(9, 'Push', 0), N(6, 'Pull', 1), N(3, 'Ganzkörper B', 1)], ppl)).toBe(2); expect(naechsteEinheit([N(1, 'Beine', 2)], ppl)).toBe(0); expect(naechsteEinheit([N(1, 'Beine', 2)], { tage: 2 })).toBe(0);
+  });
+  it('Push, Pull, Beine: jeder große Muskel hat seinen Tag, Ersatz ohne Doppelte, eigener Plan bleibt erhalten', () => {
+    for (const [i, m] of [[0, 'brust'], [1, 'ruecken'], [2, 'vorne'], [2, 'hinten']] as const) expect(PPL[i].zeilen.some((z) => uebung(z.uebung).haupt.includes(m)), m).toBe(true);
+    for (const g of [G, H, { ...H, hat: [] }]) for (const e of PPL) { const z = fuerGym(e.zeilen, g as Gym); expect(z.length, e.name).toBeGreaterThanOrEqual(e.zeilen.length - (g.hat.length ? 0 : 2)); expect(new Set(z.map((x) => x.uebung)).size).toBe(z.length); }
+    const b = pruefe({ version: 1, profil: { ...P, tage: 2, split: 'ppl' }, plaene: { 'ppl:2': PPL[2].zeilen.slice(0, 2), 'ppl:3': PPL[0].zeilen } })!;
+    expect(programm(b.profil!)).toBe(PPL); expect(Object.keys(b.plaene)).toEqual(['ppl:2']); expect(einheit(b, 2, JETZT).zeilen).toHaveLength(2); expect(einheit(b, 0, JETZT).name).toBe('Push');
+    expect(pruefe({ version: 1, profil: { ...P, split: 'quatsch' } })!.profil).not.toHaveProperty('split');
+  });
   it('Termine liegen nie in der Vergangenheit und steigen', () => { for (const t of [2, 3, 4] as const) for (const d of [0, 1, 5, 30]) { const x = naechsteTermine([T(d, {})], t, JETZT, 8); expect(x[0]).toBeGreaterThanOrEqual(JETZT - TAG); for (let i = 1; i < 8; i++) expect(x[i]).toBeGreaterThan(x[i - 1]); } });
   it('Dauer', () => expect(minuten(17)).toBe(55));
 });
@@ -147,7 +159,7 @@ describe('Ein Jahr simuliert', () => {
     let z = saat * 7919; const zufall = () => (z = (z * 16807) % 2147483647) / 2147483647, max: Record<string, number> = {}, l: Training[] = [], gyms = [G, B, H], start = new Date(2026, 0, 5, 18).getTime();
     let tag = 0; const erste: Record<string, number> = {}, letzte: Record<string, number> = {};
     while (tag < 365) {
-      const t0 = plusTage(start, tag), gym = gyms[zufall() < 0.75 ? 0 : 1 + Math.floor(zufall() * 2)], i = naechsteEinheit(l, 3), zeilen = fuerGym(PROGRAMME[3][i].zeilen, gym);
+      const t0 = plusTage(start, tag), gym = gyms[zufall() < 0.75 ? 0 : 1 + Math.floor(zufall() * 2)], i = naechsteEinheit(l, { tage: 3 }), zeilen = fuerGym(PROGRAMME[3][i].zeilen, gym);
       const eintraege = zeilen.map((q) => {
         const u = uebung(q.uebung), v = vorschlag(u.id, l, gym, P, t0); max[u.id] ??= (u.ueblich || 60) * 1.35;
         expect(v.kg, u.id).toBeGreaterThanOrEqual(0); expect(Number.isFinite(v.ziel)).toBe(true); expect(v.kg).toBeLessThanOrEqual(max[u.id] * 1.15); expect(v.ziel).toBeGreaterThan(0); expect(v.grund.length).toBeGreaterThan(20);
@@ -156,7 +168,7 @@ describe('Ein Jahr simuliert', () => {
         for (let k = 0; k < q.saetze; k++) { const moeglich = u.schritt ? Math.floor(30 * ((max[u.id] * (1 - k * 0.02)) / kgJetzt - 1)) : 14 + Math.floor(tag / 60), wdh = Math.max(1, Math.min(v.ziel, moeglich)), s = { kg: kgJetzt, wdh, rir: Math.max(0, Math.min(4, moeglich - wdh)), zeit: t0 }; saetze.push(s); kgJetzt = nachSatz(u, s, gym).kg; }
         max[u.id] *= 1.002; erste[u.id] ??= Math.max(...saetze.map((s) => s.kg)); letzte[u.id] = Math.max(...saetze.map((s) => s.kg)); return { uebung: u.id, saetze };
       });
-      l.push({ id: 's' + l.length, name: '', einheit: i, beginn: t0, ende: t0 + 3000_000, gym: gym.id, koerper: 80, eintraege });
+      l.push({ id: 's' + l.length, name: PROGRAMME[3][i].name, einheit: i, beginn: t0, ende: t0 + 3000_000, gym: gym.id, koerper: 80, eintraege });
       tag += zufall() < 0.03 ? 14 + Math.floor(zufall() * 30) : 2 + Math.floor(zufall() * 2);
     }
     expect(letzte[BANK]).toBeGreaterThan(erste[BANK] * 1.1);

@@ -5,7 +5,7 @@ import { setze, useBestand } from '../../dienste/speicher';
 import { frage } from '../../dienste/wahl';
 import { einheit, planKey } from '../../kern/bestand';
 import { mz } from '../../kern/format';
-import { PROGRAMME, minuten, naechsteEinheit, saetzeSumme } from '../../kern/plan';
+import { minuten, naechsteEinheit, programm, saetzeSumme } from '../../kern/plan';
 import { tagKey } from '../../kern/zeit';
 import type { PlanZeile } from '../../kern/typen';
 import { uebung } from '../../daten/uebungen';
@@ -15,8 +15,8 @@ import { F, R } from '../../ui/stil';
 
 type Z = PlanZeile & { k: string };
 export default function Anpassen() {
-  const { i: roh } = useLocalSearchParams<{ i: string }>(), b = useBestand(), r = useRouter(), p = b.profil!, i = Math.min(p.tage - 1, Math.max(0, Number(roh) || 0)), naechste = i === naechsteEinheit(b.trainings, p.tage), e = einheit(b, i, Date.now(), naechste), z0 = useRef(0), key = () => `a${z0.current++}`;
-  const [zeilen, setZ] = useState<Z[]>(() => e.roh.map((z) => ({ ...z, k: key() }))), [dauer, setD] = useState<'heute' | 'immer'>(naechste ? 'heute' : 'immer'), k = planKey(p.tage, i), std = PROGRAMME[p.tage][i].zeilen, nur = zeilen.map(({ k: _, ...z }) => z), anders = JSON.stringify(nur) !== JSON.stringify(std);
+  const { i: roh } = useLocalSearchParams<{ i: string }>(), b = useBestand(), r = useRouter(), p = b.profil!, i = Math.min(programm(p).length - 1, Math.max(0, Number(roh) || 0)), naechste = i === naechsteEinheit(b.trainings, p), e = einheit(b, i, Date.now(), naechste), z0 = useRef(0), key = () => `a${z0.current++}`;
+  const [zeilen, setZ] = useState<Z[]>(() => e.roh.map((z) => ({ ...z, k: key() }))), [dauer, setD] = useState<'heute' | 'immer'>(naechste ? 'heute' : 'immer'), k = planKey(p, i), std = programm(p)[i].zeilen, nur = zeilen.map(({ k: _, ...z }) => z), anders = JSON.stringify(nur) !== JSON.stringify(std);
   const sichern = () => { if (!nur.length) return; setze((x) => { if (dauer === 'heute') return { heute: { key: k, tag: tagKey(Date.now()), zeilen: nur } }; const plaene = { ...x.plaene }; if (anders) plaene[k] = nur; else delete plaene[k]; return { plaene, heute: x.heute?.key === k ? null : x.heute }; }); r.back(); };
   const saetze = (j: number, d: number) => setZ(zeilen.map((z, n) => (n === j ? { ...z, saetze: Math.max(1, Math.min(10, z.saetze + d)) } : z)));
   return <Unterseite titel={e.name} luft={16} fuss={<Knopf testID="sichern" titel={dauer === 'heute' ? 'Nur für heute sichern' : 'Im Plan sichern'} aus={!nur.length} onPress={sichern} />}>

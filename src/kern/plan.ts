@@ -1,5 +1,5 @@
 import { ROLLEN, UEBUNGEN, uebung } from '../daten/uebungen';
-import type { Ausstattung, Einheit, Geraet, Gym, PlanZeile, Training, Uebung } from './typen';
+import type { Ausstattung, Einheit, Geraet, Gym, PlanZeile, Profil, Training, Uebung } from './typen';
 import { TAG, plusTage, tagesbeginn, wochenbeginn } from './zeit';
 
 const r = (rolle: string, saetze: number): PlanZeile => ({ rolle, uebung: ROLLEN[rolle][0], saetze });
@@ -21,6 +21,15 @@ export const PROGRAMME: Record<2 | 3 | 4, Einheit[]> = {
     { name: 'Unterkörper B', zeilen: [r('huefte', 4), r('knie', 4), r('curl', 3), r('waden', 3), r('rumpf', 3)] },
   ],
 };
+
+/** Push, Pull, Beine: läuft unabhängig von den Tagen pro Woche reihum. Mehr Sätze je Muskel und Einheit, dafür seltener */
+export const PPL: Einheit[] = [
+  { name: 'Push', zeilen: [r('druck', 4), r('schraeg', 3), r('flieg', 3), r('schulter', 3), r('seit', 3), r('trizeps', 3)] },
+  { name: 'Pull', zeilen: [r('latzug', 4), r('rudern', 4), r('hinten', 3), r('bizeps', 3), r('hammer', 3)] },
+  { name: 'Beine', zeilen: [r('knie', 4), r('huefte', 3), r('strecker', 3), r('curl', 3), r('waden', 3), r('rumpf', 3)] },
+];
+export type Wahl = Pick<Profil, 'tage' | 'split'>;
+export const programm = (p: Wahl): Einheit[] => (p.split === 'ppl' ? PPL : PROGRAMME[p.tage]);
 
 const BRAUCHT: Record<Geraet, Ausstattung | null> = { lang: 'lang', sz: 'lang', scheibe: 'lang', kurz: 'kurz', kurz1: 'kurz', kabel: 'kabel', masch: 'masch', kettle: 'kettle', kettle1: 'kettle', stange: 'stange', koerper: null };
 export const geht = (u: Uebung, gym: Gym) => { const b = u.id === 'back-extension' ? 'masch' : BRAUCHT[u.geraet]; return !b || gym.hat.includes(b); };
@@ -52,9 +61,10 @@ export function fuerGym(zeilen: PlanZeile[], gym: Gym): Zeile[] {
 export const saetzeSumme = (z: PlanZeile[]) => z.reduce((a, x) => a + x.saetze, 0);
 export const minuten = (saetze: number) => Math.max(5, Math.round((saetze * 3 + 5) / 5) * 5);
 
-/** Reihum: nach der letzten Einheit aus dem Plan kommt die nächste */
-export function naechsteEinheit(trainings: Training[], tage: number): number {
-  for (let i = trainings.length - 1; i >= 0; i--) { const e = trainings[i].einheit; if (e !== null) return (e + 1) % tage; }
+/** Reihum: nach der letzten Einheit aus diesem Plan kommt die nächste. Andere Pläne und freie Trainings zählen nicht */
+export function naechsteEinheit(trainings: Training[], p: Wahl): number {
+  const plan = programm(p);
+  for (let i = trainings.length - 1; i >= 0; i--) { const { einheit: e, name } = trainings[i]; if (e !== null && plan[e]?.name === name) return (e + 1) % plan.length; }
   return 0;
 }
 

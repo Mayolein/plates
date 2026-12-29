@@ -11,6 +11,9 @@ const inn = (x: string, a: number, b: number) => { const n = lies(x); return n !
 export const profilOk = (e: Entwurf) => jahrOk(e.geburtsjahr) && inn(e.groesse, 120, 230) && inn(e.gewicht, 30, 300);
 export const zuProfil = (e: Entwurf): Profil | null => (profilOk(e) ? { ...e, name: e.name.trim(), geburtsjahr: lies(e.geburtsjahr)!, groesse: lies(e.groesse)!, gewicht: lies(e.gewicht)! } : null);
 
+const VORSCHLAG = { 2: 'Ganzkörper', 3: 'Gemischt', 4: 'Oben und unten' };
+export const Aufteilung = ({ p, onWert }: { p: Pick<Profil, 'tage' | 'split'>; onWert: (x: Profil['split']) => void }) =>
+  <Segment name="Aufteilung" wert={p.split ?? 'auto'} onWert={(w) => onWert(w === 'ppl' ? 'ppl' : undefined)} wahl={[{ w: 'auto', t: VORSCHLAG[p.tage] }, { w: 'ppl', t: 'Push, Pull, Beine' }]} />;
 export function Feld({ titel, wert, onWert, einheit, zahl, falsch, platz, testID, komma }: { titel: string; wert: string; onWert: (x: string) => void; einheit?: string; zahl?: boolean; komma?: boolean; falsch?: boolean; platz?: string; testID?: string }) {
   return <Reihe style={{ minHeight: 52, paddingHorizontal: 16 }} luft={8}><T style={{ flexShrink: 0 }}>{titel}</T>
     <TextInput testID={testID} accessibilityLabel={titel} value={wert} onChangeText={onWert} keyboardType={komma ? 'decimal-pad' : zahl ? 'number-pad' : 'default'} inputMode={komma ? 'decimal' : zahl ? 'numeric' : 'text'} placeholder={platz} placeholderTextColor={F.text3} maxLength={zahl || komma ? 6 : 60} keyboardAppearance="dark" selectionColor={F.akzent} style={[TEXT.text, { lineHeight: undefined, flex: 1, minWidth: 0, textAlign: 'right', color: falsch ? F.rot : F.text, fontFamily: SCHRIFT, paddingVertical: 12, outlineStyle: 'none' } as object]} />{einheit && <T f={F.text2}>{einheit}</T>}</Reihe>;

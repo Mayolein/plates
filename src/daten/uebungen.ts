@@ -243,5 +243,9 @@ export const ROLLEN: Record<string, string[]> = {
   huefte: ['barbell-romanian-deadlift', 'dumbbell-stiff-leg-deadlift', 'single-leg-hip-thrust'],
   curl: ['seated-leg-curl', 'lying-leg-curl', 'nordic-curl'],
   waden: ['standing-calf-raise-machine', 'standing-dumbbell-calf-raise', 'single-leg-calf-raise'],
+  flieg: ['pec-deck-fly', 'cable-crossover', 'dumbbell-fly', 'wide-push-up'],
+  hinten: ['reverse-machine-fly', 'face-pull', 'incline-reverse-fly', 'band-pull-apart'],
+  hammer: ['hammer-curl', 'cable-rope-hammer-curl'],
+  strecker: ['leg-extension', 'dumbbell-reverse-lunge', 'bodyweight-walking-lunge'],
   rumpf: ['kneeling-cable-crunch', 'hanging-leg-raise', 'crunch'],
 };

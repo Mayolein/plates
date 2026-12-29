@@ -17,7 +17,7 @@ import { useJetzt } from '../../../ui/zeitgeber';
 
 export default function Heute() {
   const b = useBestand(), r = useRouter(), jetzt = useJetzt(), p = b.profil; if (!p) return null;
-  const i = naechsteEinheit(b.trainings, p.tage), e = einheit(b, i, jetzt), gym = gymVon(b), saetze = saetzeSumme(e.zeilen), f = levelStand(b), st = streak(b.trainings, p.tage, jetzt), pa = pause(b.trainings.map((t) => t.beginn), jetzt);
+  const i = naechsteEinheit(b.trainings, p), e = einheit(b, i, jetzt), gym = gymVon(b), saetze = saetzeSumme(e.zeilen), f = levelStand(b), st = streak(b.trainings, p.tage, jetzt), pa = pause(b.trainings.map((t) => t.beginn), jetzt);
   const mo = wochenbeginn(jetzt), tage = new Set(b.trainings.filter((t) => t.beginn >= mo).map((t) => tagKey(t.beginn))), noch = bisLevel(f.rest, b.trainings, f, 5000), heuteWar = tage.has(tagKey(jetzt));
   return <Seite titel="Heute" rechts={[{ z: 'rad', name: 'Einstellungen', onPress: () => r.push('/einstellungen') }]}>
     {b.aktiv ? <Karte style={{ gap: 14 }}><View style={{ gap: 2 }}><T art="unter" f={F.akzent} fett>Läuft gerade</T><T art="titel1">{b.aktiv.name}</T></View><Knopf testID="weiter-training" z="play" titel="Weiter trainieren" onPress={() => r.push('/training')} /></Karte>

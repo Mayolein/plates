@@ -35,7 +35,7 @@ export interface Einheit { name: string; zeilen: PlanZeile[] }
 
 export type Geschlecht = 'm' | 'w' | 'x';
 export type Erfahrung = 0 | 1 | 2;
-export interface Profil { name: string; geschlecht: Geschlecht; geburtsjahr: number; groesse: number; gewicht: number; erfahrung: Erfahrung; tage: 2 | 3 | 4; ziel: 'aufbau' | 'halten' | 'abnehmen'; alltag: 0 | 1 | 2 }
+export interface Profil { name: string; geschlecht: Geschlecht; geburtsjahr: number; groesse: number; gewicht: number; erfahrung: Erfahrung; tage: 2 | 3 | 4; /** fehlt = Vorschlag passend zu den Tagen */ split?: 'ppl'; ziel: 'aufbau' | 'halten' | 'abnehmen'; alltag: 0 | 1 | 2 }
 
 export interface Mahlzeit { id: string; zeit: number; name: string; kcal: number; eiweiss: number }
 export interface Wiegen { tag: string; kg: number }

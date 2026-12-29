@@ -1,12 +1,12 @@
 import { gibtEs } from '../daten/uebungen';
 import type { Aktiv } from './aktiv';
-import { PROGRAMME, fuerGym, type Zeile } from './plan';
+import { fuerGym, programm, type Wahl, type Zeile } from './plan';
 import type { Einheit, Gym, Lauf, Mahlzeit, PlanZeile, Profil, Training, Wiegen } from './typen';
 import { tagKey } from './zeit';
 
 export interface Einstellungen { health: boolean; puls: { id: string; name: string } | null; hinweise: boolean; pause: number }
 export interface Bestand {
-  version: 1; profil: Profil | null; trainings: Training[]; /** eigene Pläne, Schlüssel "Tage:Einheit" */ plaene: Record<string, PlanZeile[]>;
+  version: 1; profil: Profil | null; trainings: Training[]; /** eigene Pläne, Schlüssel "Tage:Einheit" oder "ppl:Einheit" */ plaene: Record<string, PlanZeile[]>;
   heute: { key: string; tag: string; zeilen: PlanZeile[] } | null; gyms: Gym[]; gym: string; essen: Mahlzeit[]; wiegen: Wiegen[]; laeufe: Lauf[]; aktiv: Aktiv | null; einst: Einstellungen;
 }
 export const ALLES_DA: Gym['hat'] = ['lang', 'kurz', 'kabel', 'masch', 'stange', 'kettle'];
@@ -21,7 +21,7 @@ export function pruefe(x: unknown): Bestand | null {
   if (!ob(x) || x.version !== 1) return null;
   const n = leer(), p = x.profil;
   const profil = ob(p) && zahl(p.gewicht, 25, 350) && zahl(p.groesse, 100, 250) && zahl(p.geburtsjahr, 1900, 2030) && [2, 3, 4].includes(p.tage) && [0, 1, 2].includes(p.erfahrung) && ['m', 'w', 'x'].includes(p.geschlecht)
-    ? { name: String(p.name ?? ''), geschlecht: p.geschlecht, geburtsjahr: p.geburtsjahr, groesse: p.groesse, gewicht: p.gewicht, erfahrung: p.erfahrung, tage: p.tage, ziel: ['aufbau', 'halten', 'abnehmen'].includes(p.ziel) ? p.ziel : 'aufbau', alltag: [0, 1, 2].includes(p.alltag) ? p.alltag : 1 } as Profil : null;
+    ? { name: String(p.name ?? ''), geschlecht: p.geschlecht, geburtsjahr: p.geburtsjahr, groesse: p.groesse, gewicht: p.gewicht, erfahrung: p.erfahrung, tage: p.tage, ...(p.split === 'ppl' ? { split: 'ppl' } : {}), ziel: ['aufbau', 'halten', 'abnehmen'].includes(p.ziel) ? p.ziel : 'aufbau', alltag: [0, 1, 2].includes(p.alltag) ? p.alltag : 1 } as Profil : null;
   const trainings = liste(x.trainings).flatMap((t): Training[] => {
     if (!ob(t) || !zahl(t.beginn, 1, 9e12) || !zahl(t.ende, 1, 9e12)) return [];
     const eintraege = liste(t.eintraege).filter((e) => ob(e) && gibtEs(e.uebung)).map((e) => ({ uebung: e.uebung as string, saetze: liste(e.saetze).filter((s) => ob(s) && zahl(s.kg, 0, 1000) && zahl(s.wdh, 0, 1000)).map((s) => ({ kg: s.kg, wdh: s.wdh, rir: zahl(s.rir, 0, 5) ? s.rir : 2, zeit: zahl(s.zeit, 1, 9e12) ? s.zeit : t.beginn })) })).filter((e) => e.saetze.length);
@@ -32,7 +32,7 @@ export function pruefe(x: unknown): Bestand | null {
   const heil = ob(a) && a.id && zahl(a.beginn, 1, 9e12) && Array.isArray(a.zeilen) && a.zeilen.length && a.zeilen.every((z: any) => ob(z) && gibtEs(z.uebung) && Array.isArray(z.fertig) && zahl(z.soll, 0, 12) && zahl(z.kg, 0, 1000) && zahl(z.wdh, 0, 1000)) && zahl(a.jetzt, 0, a.zeilen.length - 1) && ob(a.puls);
   return {
     version: 1, profil, trainings: [...new Map(trainings.map((t) => [t.id, t])).values()],
-    plaene: ob(x.plaene) ? Object.fromEntries(Object.entries(x.plaene).filter(([k]) => /^[234]:[0-3]$/.test(k)).map(([k, v]) => [k, zeilenOk(v)] as const).filter(([, v]) => v.length)) : {},
+    plaene: ob(x.plaene) ? Object.fromEntries(Object.entries(x.plaene).filter(([k]) => /^([234]:[0-3]|ppl:[0-2])$/.test(k)).map(([k, v]) => [k, zeilenOk(v)] as const).filter(([, v]) => v.length)) : {},
     heute: ob(x.heute) && typeof x.heute.key === 'string' && zeilenOk(x.heute.zeilen).length ? { key: x.heute.key, tag: String(x.heute.tag), zeilen: zeilenOk(x.heute.zeilen) } : null,
     gyms: gyms.length ? gyms : n.gyms, gym: gyms.some((g) => g.id === x.gym) ? x.gym : (gyms[0] ?? n.gyms[0]).id,
     essen: liste(x.essen).filter((m) => ob(m) && zahl(m.zeit, 1, 9e12) && zahl(m.kcal, 0, 20000)).map((m) => ({ id: String(m.id), zeit: m.zeit, name: String(m.name ?? ''), kcal: m.kcal, eiweiss: zahl(m.eiweiss, 0, 1000) ? m.eiweiss : 0 })),
@@ -44,11 +44,11 @@ export function pruefe(x: unknown): Bestand | null {
 }
 
 export const gymVon = (b: Bestand): Gym => b.gyms.find((g) => g.id === b.gym) ?? b.gyms[0];
-export const planKey = (tage: number, i: number) => `${tage}:${i}`;
+export const planKey = (p: Wahl, i: number) => `${p.split ?? p.tage}:${i}`;
 export interface EinheitHeute extends Einheit { key: string; zeilen: Zeile[]; /** vom Vorschlag abgewichen */ eigen: boolean; nurHeute: boolean; roh: PlanZeile[] }
 /** Einheit so, wie sie im gewählten Gym stattfindet. mitHeute = Änderungen "Nur heute" beachten */
 export function einheit(b: Bestand, i: number, jetzt: number, mitHeute = true): EinheitHeute {
-  const tage = b.profil?.tage ?? 3, k = planKey(tage, i), std = PROGRAMME[tage][i % tage], nurHeute = mitHeute && b.heute?.key === k && b.heute.tag === tagKey(jetzt);
+  const p: Wahl = b.profil ?? { tage: 3 }, plan = programm(p), k = planKey(p, i), std = plan[i % plan.length], nurHeute = mitHeute && b.heute?.key === k && b.heute.tag === tagKey(jetzt);
   const roh = nurHeute ? b.heute!.zeilen : b.plaene[k] ?? std.zeilen;
   return { name: std.name, key: k, roh, zeilen: fuerGym(roh, gymVon(b)), eigen: !!b.plaene[k], nurHeute };
 }
