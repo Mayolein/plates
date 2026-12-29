@@ -6,10 +6,10 @@ on:
       ziel:
         description: Was soll gebaut werden?
         type: choice
-        options: [simulator, testflight]
+        options: [simulator, kennung, testflight]
         default: simulator
 permissions: { contents: read }
-concurrency: { group: ios, cancel-in-progress: false }
+concurrency: { group: "ios-${{ inputs.ziel }}", cancel-in-progress: false }
 jobs:
   pruefen:
     runs-on: ubuntu-latest
@@ -23,17 +23,26 @@ jobs:
           ISSUER: ${{ secrets.ASC_ISSUER_ID }}
           KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
-          [ "$ZIEL" = testflight ] || exit 0
+          [ "$ZIEL" != simulator ] || exit 0
           for v in TEAM KEY_ID ISSUER KEY_P8; do [ -n "${!v}" ] || { echo "::error::Es fehlt ein Geheimnis: $v. Siehe README."; exit 1; }; done
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
+      - name: Kennung bei Apple registrieren und App-Eintrag prüfen
+        if: inputs.ziel != 'simulator'
+        env:
+          ZIEL: ${{ inputs.ziel }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: node werkzeug/apple.mjs "$([ "$ZIEL" = testflight ] && echo app)"
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
       - run: npx expo export -p ios --output-dir /tmp/ios
   bauen:
     needs: pruefen
+    if: inputs.ziel != 'kennung'
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
@@ -52,16 +61,16 @@ jobs:
         if: inputs.ziel == 'simulator'
         run: |
           set -o pipefail
-          xcodebuild -workspace ios/Scheibe.xcworkspace -scheme Scheibe -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO | tee xcodebuild.log | grep -E "error:|warning: unre|BUILD" || (tail -80 xcodebuild.log; exit 1)
+          xcodebuild -workspace ios/Plates.xcworkspace -scheme Plates -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO | tee xcodebuild.log | grep -E "error:|warning: unre|BUILD" || (tail -80 xcodebuild.log; exit 1)
       - name: Starten und Bild machen
         if: inputs.ziel == 'simulator'
         run: |
           ID=$(xcrun simctl list devices available -j | node -e "const d=JSON.parse(require('fs').readFileSync(0)).devices;console.log(Object.entries(d).filter(([k])=>k.includes('iOS')).flatMap(([,l])=>l).filter(x=>x.name.startsWith('iPhone')).at(-1).udid)")
           xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
-          xcrun simctl install "$ID" build/Build/Products/Release-iphonesimulator/Scheibe.app
-          xcrun simctl launch "$ID" app.scheibe.training; sleep 12
+          xcrun simctl install "$ID" build/Build/Products/Release-iphonesimulator/Plates.app
+          xcrun simctl launch "$ID" io.github.mayolein.plates; sleep 12
           xcrun simctl io "$ID" screenshot start.png
-          xcrun simctl spawn "$ID" launchctl list | grep app.scheibe.training || (echo "Die App ist abgestürzt"; exit 1)
+          xcrun simctl spawn "$ID" launchctl list | grep io.github.mayolein.plates || (echo "Die App ist abgestürzt"; exit 1)
 
       - name: Archiv für TestFlight bauen und hochladen
         if: inputs.ziel == 'testflight'
@@ -72,15 +81,17 @@ jobs:
           KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
           set -o pipefail
+          # Die Protokolle sind öffentlich: Namen aus Zertifikaten und Mailadressen entfernen
+          sauber() { sed -E 's/(Apple|iPhone) (Distribution|Development|Developer): [^"(]*/\1 \2: … /g; s/[[:alnum:]._%+-]+@[[:alnum:].-]+\.[a-z]+/…/g'; }
           KEY="$RUNNER_TEMP/key.p8"; (umask 077; printf '%s\n' "$KEY_P8" > "$KEY"); trap 'rm -f "$KEY"' EXIT
           AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER")
-          xcodebuild archive -workspace ios/Scheibe.xcworkspace -scheme Scheibe -configuration Release -destination 'generic/platform=iOS' -archivePath build/Scheibe.xcarchive DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic "${AUTH[@]}" | tee xcodebuild.log | grep -E "error:|ARCHIVE" || (tail -80 xcodebuild.log; exit 1)
+          xcodebuild archive -workspace ios/Plates.xcworkspace -scheme Plates -configuration Release -destination 'generic/platform=iOS' -archivePath build/Plates.xcarchive DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic "${AUTH[@]}" > archiv.log 2>&1 || { grep -E "error:|ARCHIVE" archiv.log | sauber; tail -40 archiv.log | sauber; exit 1; }
           cat > export.plist <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0"><dict><key>method</key><string>app-store-connect</string><key>destination</key><string>upload</string><key>teamID</key><string>$TEAM</string><key>signingStyle</key><string>automatic</string></dict></plist>
           PLIST
-          xcodebuild -exportArchive -archivePath build/Scheibe.xcarchive -exportOptionsPlist export.plist -exportPath build/export "${AUTH[@]}"
+          xcodebuild -exportArchive -archivePath build/Plates.xcarchive -exportOptionsPlist export.plist -exportPath build/export "${AUTH[@]}" 2>&1 | sauber
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && inputs.ziel == 'simulator'
         with: { name: ergebnis, path: "start.png\nxcodebuild.log", if-no-files-found: ignore, retention-days: 7 }

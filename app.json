@@ -1,9 +1,9 @@
 {
   "expo": {
-    "name": "Scheibe", "slug": "scheibe", "scheme": "scheibe", "version": "1.0.0", "orientation": "portrait", "icon": "./assets/icon.png",
+    "name": "Plates", "slug": "plates", "scheme": "plates", "version": "1.0.0", "orientation": "portrait", "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark", "backgroundColor": "#000000", "platforms": ["ios", "web"],
     "ios": {
-      "bundleIdentifier": "app.scheibe.training", "supportsTablet": false, "buildNumber": "1",
+      "bundleIdentifier": "io.github.mayolein.plates", "supportsTablet": false, "buildNumber": "1",
       "infoPlist": { "ITSAppUsesNonExemptEncryption": false, "CFBundleDevelopmentRegion": "de", "CFBundleLocalizations": ["de"] }
     },
     "web": { "output": "single", "favicon": "./assets/favicon.png" },
@@ -12,9 +12,9 @@
       ["expo-video", { "supportsBackgroundPlayback": false, "supportsPictureInPicture": false }],
       ["expo-splash-screen", { "backgroundColor": "#000000", "image": "./assets/splash.png", "imageWidth": 260 }],
       ["expo-notifications", {}],
-      ["expo-widgets", { "bundleIdentifier": "app.scheibe.training.anzeige", "groupIdentifier": "group.app.scheibe.training" }],
-      ["@kingstinct/react-native-healthkit", { "NSHealthShareUsageDescription": "Scheibe liest deine Läufe und dein Gewicht, damit Erholung und Kalorienbedarf stimmen.", "NSHealthUpdateUsageDescription": "Scheibe speichert deine fertigen Trainings in Apple Health.", "background": false }],
-      ["react-native-ble-plx", { "isBackgroundEnabled": true, "modes": ["central"], "bluetoothAlwaysPermission": "Scheibe empfängt deinen Puls von der Garmin oder einem Brustgurt." }]
+      ["expo-widgets", { "bundleIdentifier": "io.github.mayolein.plates.anzeige", "groupIdentifier": "group.io.github.mayolein.plates" }],
+      ["@kingstinct/react-native-healthkit", { "NSHealthShareUsageDescription": "Plates liest deine Läufe und dein Gewicht, damit Erholung und Kalorienbedarf stimmen.", "NSHealthUpdateUsageDescription": "Plates speichert deine fertigen Trainings in Apple Health.", "background": false }],
+      ["react-native-ble-plx", { "isBackgroundEnabled": true, "modes": ["central"], "bluetoothAlwaysPermission": "Plates empfängt deinen Puls von der Garmin oder einem Brustgurt." }]
     ],
     "experiments": { "typedRoutes": false }
   }

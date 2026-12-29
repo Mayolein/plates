@@ -1,6 +1,6 @@
-# Scheibe
+# Plates
 
-Trainings-App für iPhone (Expo SDK 58, React Native). „Scheibe“ ist ein Arbeitstitel.
+Trainings-App für iPhone (Expo SDK 58, React Native).
 Alle Daten liegen auf dem Gerät, es gibt keinen Server und kein Konto.
 
 ## Aufbau
@@ -23,10 +23,11 @@ node tests/klick/plan.mjs   # Klicktests, siehe tests/klick/lib.mjs
 Actions → „iPhone-App bauen“ → Run workflow.
 
 1. **simulator** braucht keine Zugangsdaten. Baut die App, startet sie und legt ein Bildschirmfoto ab. Zuerst machen.
-2. **testflight** baut signiert und lädt zu TestFlight hoch. Einmal vorbereiten:
-   - In App Store Connect eine neue App mit der Kennung `app.scheibe.training` anlegen. Ist sie vergeben, in `app.json` (drei Stellen: `bundleIdentifier`, Widget, Gruppe) und in `ios.yml` ändern.
-   - Unter Benutzer und Zugriff → Integrationen einen API-Schlüssel mit der Rolle Admin erstellen.
+2. **kennung** prüft die Zugangsdaten und registriert `io.github.mayolein.plates` bei Apple. Läuft nur auf Linux.
+3. **testflight** baut signiert und lädt zu TestFlight hoch. Vorher einmalig:
+   - Unter Benutzer und Zugriff → Integrationen einen Team-Schlüssel mit der Rolle Admin erstellen.
    - Im Repository unter Settings → Secrets and variables → Actions anlegen: `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (ganzer Inhalt der .p8-Datei). Nie in den Code schreiben.
+   - **kennung** laufen lassen, danach in App Store Connect eine neue App mit dieser Kennung anlegen.
 
 Kosten: Das Repository ist öffentlich, damit sind die Mac-Minuten von GitHub kostenlos. Builds starten trotzdem nur von Hand, und Tests laufen vorher auf Linux. Zugangsdaten gehören ausschließlich in die Secrets.
 

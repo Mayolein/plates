@@ -4,6 +4,7 @@ import { leer, pruefe, type Bestand } from '../kern/bestand';
 import { fortschritt, type Fortschritt } from '../kern/level';
 import type { Training } from '../kern/typen';
 
+// Schlüssel stammt vom ersten Arbeitstitel. Nicht ändern, sonst sind gespeicherte Daten weg.
 const K = 'scheibe', hoerer = new Set<() => void>();
 function erster(): Bestand {
   const roh = lade(K); if (!roh) return leer();
