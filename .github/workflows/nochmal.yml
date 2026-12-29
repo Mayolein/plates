@@ -1,0 +1,22 @@
+# GitHub hat oft keinen Mac frei und bricht dann nach 15 Minuten ab. Dieser Helfer startet nur den Mac-Teil
+# neu, höchstens 8 Versuche pro Lauf. Echte Baufehler und Abbrüche von Hand bleiben, wie sie sind.
+name: Mac nochmal versuchen
+on:
+  workflow_run: { workflows: [iPhone-App bauen], types: [completed] }
+permissions: { actions: write, checks: read }
+jobs:
+  nochmal:
+    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt < 8
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      LAUF: ${{ github.event.workflow_run.id }}
+    steps:
+      - run: |
+          JOB=$(gh api "repos/$REPO/actions/runs/$LAUF/jobs" --jq '.jobs[] | select(.name=="bauen" and .conclusion!="success" and .conclusion!="skipped") | .id')
+          [ -n "$JOB" ] || { echo "Der Mac-Teil war nicht das Problem."; exit 0; }
+          if gh api "repos/$REPO/check-runs/$JOB/annotations" --jq '.[].message' | grep -q "not acquired by Runner"; then
+            gh api -X POST "repos/$REPO/actions/runs/$LAUF/rerun-failed-jobs" && echo "Neu gestartet."
+          else echo "Kein Mac-Mangel, also kein Neustart."; fi
