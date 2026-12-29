@@ -32,6 +32,7 @@ jobs:
         if: inputs.ziel != 'simulator'
         env:
           ZIEL: ${{ inputs.ziel }}
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
           KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ISSUER: ${{ secrets.ASC_ISSUER_ID }}
           KEY_P8: ${{ secrets.ASC_KEY_P8 }}
