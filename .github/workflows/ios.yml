@@ -71,11 +71,14 @@ jobs:
       - name: Starten und Bild machen
         if: inputs.ziel == 'simulator'
         run: |
-          ID=$(xcrun simctl list devices available -j | node -e "const d=JSON.parse(require('fs').readFileSync(0)).devices;console.log(Object.entries(d).filter(([k])=>k.includes('iOS')).flatMap(([,l])=>l).filter(x=>x.name.startsWith('iPhone')).at(-1).udid)")
+          ID=$(xcrun simctl list devices available -j | node -e "const d=JSON.parse(require('fs').readFileSync(0)).devices;console.log(Object.entries(d).filter(([k])=>k.includes('iOS')).flatMap(([,l])=>l).filter(x=>/^iPhone \d+( Pro)?$/.test(x.name)).at(-1).udid)")
           xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
           xcrun simctl install "$ID" build/Build/Products/Release-iphonesimulator/Plates.app
-          xcrun simctl launch "$ID" io.github.mayolein.plates; sleep 12
+          xcrun simctl launch "$ID" io.github.mayolein.plates; sleep 30
           xcrun simctl io "$ID" screenshot start.png
+          # Kleine Fassung ins Protokoll, damit man das Bild auch ohne Download prüfen kann
+          sips -s format jpeg -s formatOptions 70 --resampleWidth 600 start.png --out klein.jpg >/dev/null
+          echo BILD-ANFANG; base64 -i klein.jpg | fold -w 1000; echo; echo BILD-ENDE
           xcrun simctl spawn "$ID" launchctl list | grep io.github.mayolein.plates || (echo "Die App ist abgestürzt"; exit 1)
 
       - name: Archiv für TestFlight bauen und hochladen
