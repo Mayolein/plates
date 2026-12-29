@@ -11,6 +11,10 @@ try {
   const da = (await api(`/v1/bundleIds?filter[identifier]=${kennung}&limit=200`)).data.some((x) => x.attributes.identifier === kennung);
   if (!da) await api('/v1/bundleIds', { data: { type: 'bundleIds', attributes: { identifier: kennung, name: expo.name, platform: 'IOS' } } });
   console.log(`Kennung ${kennung}: ${da ? 'war schon registriert' : 'neu registriert'}`);
-  const app = (await api(`/v1/apps?filter[bundleId]=${kennung}&limit=200`)).data.some((x) => x.attributes.bundleId === kennung);
-  if (app) console.log('App in App Store Connect: angelegt'); else if (process.argv[2] === 'app') stopp('Die App fehlt noch in App Store Connect. Siehe README.'); else console.log('::notice::Die App muss noch in App Store Connect angelegt werden.');
+  const app = (await api(`/v1/apps?filter[bundleId]=${kennung}&limit=200`)).data.find((x) => x.attributes.bundleId === kennung);
+  if (app) {
+    console.log('App in App Store Connect: angelegt');
+    const builds = (await api(`/v1/builds?filter[app]=${app.id}&sort=-uploadedDate&limit=3`)).data;
+    for (const x of builds) console.log(`::notice::Build ${x.attributes.version}: ${x.attributes.processingState}, Exportangabe ${x.attributes.usesNonExemptEncryption === null ? 'fehlt' : 'vorhanden'}`);
+  } else if (process.argv[2] === 'app') stopp('Die App fehlt noch in App Store Connect. Siehe README.'); else console.log('::notice::Die App muss noch in App Store Connect angelegt werden.');
 } catch (e) { stopp(e.message); }
