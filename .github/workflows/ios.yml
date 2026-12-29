@@ -1,4 +1,4 @@
-# Startet nur von Hand, weil Mac-Minuten Geld aus dem Freikontingent kosten. Vorher prüft ein Linux-Rechner den Code.
+# Startet nur von Hand. Vorher prüft ein Linux-Rechner den Code, damit kein Mac umsonst läuft.
 name: iPhone-App bauen
 on:
   workflow_dispatch:

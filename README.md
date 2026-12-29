@@ -28,7 +28,7 @@ Actions → „iPhone-App bauen“ → Run workflow.
    - Unter Benutzer und Zugriff → Integrationen einen API-Schlüssel mit der Rolle Admin erstellen.
    - Im Repository unter Settings → Secrets and variables → Actions anlegen: `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (ganzer Inhalt der .p8-Datei). Nie in den Code schreiben.
 
-Kosten: In privaten Repositories zählen macOS-Minuten gegen das Freikontingent von GitHub. Deshalb startet der Build nur von Hand, und Tests laufen vorher auf Linux.
+Kosten: Das Repository ist öffentlich, damit sind die Mac-Minuten von GitHub kostenlos. Builds starten trotzdem nur von Hand, und Tests laufen vorher auf Linux. Zugangsdaten gehören ausschließlich in die Secrets.
 
 Persönliche Trainingsdaten gehören nicht ins Repository. Der Import-Test mit einer echten Datei läuft über `LIFTOFF=/pfad/datei.csv`.
 
