@@ -13,7 +13,7 @@
       ["expo-splash-screen", { "backgroundColor": "#000000", "image": "./assets/splash.png", "imageWidth": 260 }],
       ["expo-notifications", {}],
       ["expo-widgets", { "bundleIdentifier": "io.github.mayolein.plates.anzeige", "groupIdentifier": "group.io.github.mayolein.plates" }],
-      ["@kingstinct/react-native-healthkit", { "NSHealthShareUsageDescription": "Plates liest deine Läufe und dein Gewicht, damit Erholung und Kalorienbedarf stimmen.", "NSHealthUpdateUsageDescription": "Plates speichert deine fertigen Trainings in Apple Health.", "background": false }],
+      ["@kingstinct/react-native-healthkit", { "NSHealthShareUsageDescription": "Plates liest deinen Sport, verbrannte Kalorien und dein Gewicht, damit Erholung und Kalorienbedarf stimmen.", "NSHealthUpdateUsageDescription": "Plates speichert deine fertigen Trainings in Apple Health.", "background": false }],
       ["react-native-ble-plx", { "isBackgroundEnabled": true, "modes": ["central"], "bluetoothAlwaysPermission": "Plates empfängt deinen Puls von der Garmin oder einem Brustgurt." }]
     ],
     "experiments": { "typedRoutes": false }

@@ -31,6 +31,7 @@ export default function Wurzel() {
         <Stack.Screen name="tausch" options={blatt([0.6, 1])} />
         <Stack.Screen name="muskel" options={blatt()} />
         <Stack.Screen name="essen" options={blatt([0.75, 1])} />
+        <Stack.Screen name="sport" options={blatt([0.85, 1])} />
         <Stack.Screen name="gewicht" options={blatt()} />
         <Stack.Screen name="uhr" options={blatt([0.6, 1])} />
       </Stack.Protected>

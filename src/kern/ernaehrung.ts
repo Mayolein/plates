@@ -1,4 +1,5 @@
-import type { Mahlzeit, Profil, Training, Wiegen } from './typen';
+import { verbrannt } from './energie';
+import type { Lauf, Mahlzeit, Profil, Training, Wiegen } from './typen';
 import { TAG, plusTage, tagKey, tagesbeginn } from './zeit';
 
 /** Grundumsatz nach Mifflin-St Jeor. Ohne Angabe zum Geschlecht zählt die Mitte beider Formeln. */
@@ -11,9 +12,9 @@ function trend(w: Wiegen[]): number | null {
   return p.reduce((a, x) => a + (x[0] - mx) * (x[1] - my), 0) / p.reduce((a, x) => a + (x[0] - mx) ** 2, 0);
 }
 /** Erst Formel, dann echter Verlauf: gegessene Kalorien minus Gewichtsänderung (7.700 kcal pro kg) */
-export function bedarf(p: Profil, trainings: Training[], essen: Mahlzeit[], wiegen: Wiegen[], jetzt: number): Bedarf {
-  const ab = plusTage(tagesbeginn(jetzt), -28), heute = tagesbeginn(jetzt), min = trainings.filter((t) => t.beginn >= ab).reduce((a, t) => a + Math.min(150, (t.ende - t.beginn) / 60000), 0) / 28;
-  let erhalt = grundumsatz(p, new Date(jetzt).getFullYear()) * [1.35, 1.5, 1.7][p.alltag] + min * p.gewicht * 0.07;
+export function bedarf(p: Profil, trainings: Training[], essen: Mahlzeit[], wiegen: Wiegen[], jetzt: number, laeufe: Lauf[] = []): Bedarf {
+  const ab = plusTage(tagesbeginn(jetzt), -28), heute = tagesbeginn(jetzt);
+  let erhalt = grundumsatz(p, new Date(jetzt).getFullYear()) * [1.35, 1.5, 1.7][p.alltag] + verbrannt(trainings, laeufe, p.gewicht, ab, jetzt) / 28;
   const tage = new Map<string, number>(); for (const m of essen) if (m.zeit >= ab && m.zeit < heute) tage.set(tagKey(m.zeit), (tage.get(tagKey(m.zeit)) ?? 0) + m.kcal);
   const voll = [...tage.values()].filter((k) => k > erhalt * 0.4), st = trend(wiegen.filter((w) => w.tag >= tagKey(ab)).sort((a, b) => a.tag.localeCompare(b.tag)));
   const gelernt = voll.length >= 14 && st !== null;

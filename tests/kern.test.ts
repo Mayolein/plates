@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { existsSync } from 'node:fs';
 import { ROLLEN, UEBUNGEN, uebung } from '../src/daten/uebungen';
 import type { Gym, Profil, Satz, Training } from '../src/kern/typen';
-import { einstieg, nachSatz, pause, progression, rampe, runde, scheiben, schritt, vorschlag } from '../src/kern/gewicht';
+import { einstieg, nachSatz, pause, progression, rampe, runde, scheiben, letztesMal, schritt, vorschlag } from '../src/kern/gewicht';
 import { einheit, pruefe } from '../src/kern/bestand';
 import { PPL, PROGRAMME, programm, alternativen, fuerGym, geht, minuten, naechsteEinheit, naechsteTermine } from '../src/kern/plan';
 import { bewegt, e1rm, erholung, neueRekorde, prognose, rekorde, saetzeJeMuskel, streak, volumen, wochen } from '../src/kern/statistik';
@@ -70,6 +70,11 @@ describe('Gewichtsvorschlag', () => {
     expect(v(LAT, t, B)).toMatchObject({ art: 'test', kg: 55, test: true }); expect(v(LAT, t, G).kg).toBe(60); expect(v(BANK, t, B).kg).toBe(80);
   });
   it('merkt sich das Maschinengewicht je Gym', () => { const t = [T(6, { [LAT]: S(60, 10, 2) }, 'a'), T(3, { [LAT]: S(40, 10, 2) }, 'b')]; expect(v(LAT, t, G).kg).toBe(60); expect(v(LAT, t, B).kg).toBe(40); });
+  it('Letztes Mal: neueste Sätze, an Maschinen aus demselben Gym, ähnliche nur als Notlösung', () => {
+    const a = T(9, { [BANK]: S(80, 8, 2) }), b = T(3, { [BANK]: S(82.5, 7, 1) }), M = 'lever-seated-row', x = letztesMal(BANK, [a, b], G)!; expect([x.saetze[0].kg, x.t]).toEqual([82.5, b.beginn]); expect(letztesMal(BANK, [], G)).toBeNull();
+    const hier = T(9, { [M]: S(60, 10, 2) }), dort = { ...T(3, { [M]: S(35, 10, 2) }), gym: 'anderswo' }; expect(letztesMal(M, [hier, dort], G)!.saetze[0].kg).toBe(60); expect(letztesMal(M, [dort], G)!.saetze[0].kg).toBe(35);
+    const f = { ...hier, eintraege: hier.eintraege.map((e) => ({ ...e, fremd: 'Machine Row' })) }; expect(letztesMal(M, [f, dort], G)!.fremd).toBeUndefined(); expect(letztesMal(M, [f], G)!.fremd).toBe('Machine Row');
+  });
   it('deckelt Kurzhanteln und erhöht die Wiederholungen', () => { const id = 'dumbbell-bench-press', x = v(id, [T(3, { [id]: S(30, 10, 2) })], H); expect([x.kg, x.art]).toEqual([24, 'deckel']); expect(x.ziel).toBeGreaterThan(11); expect(x.wdh[1]).toBeGreaterThanOrEqual(x.ziel); });
   it('lange nicht gemachte Übung startet leichter, obwohl der Muskel im Training war', () => { const x = v(BANK, [T(70, { [BANK]: S(80, 8, 2) }), ...Array.from({ length: 12 }, (_, i) => T(60 - i * 5, { 'push-up': S(0, 12, 2) }))]); expect([x.art, x.kg]).toEqual(['test', 72.5]); });
   it('rundet passend zum Gerät', () => { const u = uebung(BANK); expect(runde(u, 61)).toBe(60); expect(runde(u, 5)).toBe(20); expect(schritt(uebung(SEIT), 10, -1)).toBe(9); expect(schritt(uebung(SEIT), 9, 1)).toBe(10); expect(schritt(u, 20, -1)).toBe(20); });
@@ -125,7 +130,7 @@ describe('Statistik', () => {
   it('Erholung klingt ab, Läufe zählen für die Beine', () => {
     const z = (d: number, laeufe = [] as never[]) => Object.fromEntries(erholung([T(d, { [BANK]: S(80, 8, 1, 6) })], laeufe, JETZT + 3600_000).map((x) => [x.muskel, x.zustand]));
     expect(z(0).brust).toBe('muede'); expect(z(1).brust).toBe('fast'); expect(z(3).brust).toBe('bereit'); expect(z(0).vorne).toBe('bereit');
-    expect(erholung([], [{ id: 'l', beginn: JETZT - 3600_000, minuten: 60, km: 10, art: 'Lauf' }], JETZT).find((x) => x.muskel === 'waden')!.zustand).toBe('muede');
+    expect(erholung([], [{ id: 'l', beginn: JETZT - 3600_000, minuten: 60, km: 10, art: 'Laufen' }], JETZT).find((x) => x.muskel === 'waden')!.zustand).toBe('muede');
   });
   it('Prognose bleibt vernünftig', () => { const p = Array.from({ length: 12 }, (_, i) => ({ t: JETZT - (12 - i) * 7 * TAG, wert: 80 + i })), f = prognose(p); expect(f).toHaveLength(7); expect(f[6].wert).toBeGreaterThan(91); expect(f[6].wert).toBeLessThan(97); expect(prognose(p.slice(0, 3))).toEqual([]); });
 });

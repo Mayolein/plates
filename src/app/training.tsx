@@ -1,6 +1,6 @@
 import { useKeepAwake } from 'expo-keep-awake';
 import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { type ComponentRef, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { uebung } from '../daten/uebungen';
@@ -9,8 +9,9 @@ import { useBestand } from '../dienste/speicher';
 import * as tr from '../dienste/training';
 import { allesFertig, geschafft as gemacht } from '../kern/aktiv';
 import { kg as kgText, lies, mz, uhr } from '../kern/format';
-import { groesstes, kleinstes, mitGewicht, runde, scheiben, schritt, stangeKg, vorschlag } from '../kern/gewicht';
+import { groesstes, kleinstes, letztesMal, mitGewicht, runde, scheiben, schritt, stangeKg, vorschlag } from '../kern/gewicht';
 import { gymVon } from '../kern/bestand';
+import { relativ } from '../kern/zeit';
 import { maxPuls, zone } from '../kern/puls';
 import { Balken, Dehn, Glas, Icon, Info, Knopf, Leer, Reihe, Rund, T, Tipp, geschafft, tick } from '../ui/basis';
 import { Clip } from '../ui/clip';
@@ -21,7 +22,9 @@ import { useJetzt } from '../ui/zeitgeber';
 
 const usePuls = () => useSyncExternalStore(puls.beobachte, puls.stand, puls.stand);
 export default function TrainingSeite() {
-  const b = useBestand(), a = b.aktiv, r = useRouter(), { top, bottom } = useSafeAreaInsets(), { height } = useWindowDimensions(), jetzt = useJetzt(500, !!a), p = usePuls(), [rir, setRir] = useState(2), [meldung, setMeldung] = useState(''), endet = useRef(false);
+  const b = useBestand(), a = b.aktiv, r = useRouter(), { top, bottom } = useSafeAreaInsets(), { height } = useWindowDimensions(), jetzt = useJetzt(500, !!a), p = usePuls(), [rir, setRir] = useState(2), [meldung, setMeldung] = useState(''), endet = useRef(false), leiste = useRef<ComponentRef<typeof ScrollView>>(null), nr = a?.zeilen[a.jetzt]?.fertig.length ?? 0;
+  // Der nächste Satz bleibt in der Leiste sichtbar, der davor auch
+  useEffect(() => { leiste.current?.scrollTo({ x: Math.max(0, nr - 1) * 104, animated: true }); }, [nr, a?.zeilen[a.jetzt]?.key]);
   useKeepAwake();
   const rest = a?.pause ? (a.pause.bis - jetzt) / 1000 : null;
   useEffect(() => { if (rest !== null && rest <= 0) { geschafft(); tr.pauseEnde(); } }, [rest !== null && rest <= 0]);
@@ -34,14 +37,15 @@ export default function TrainingSeite() {
     {p.bpm ? <Tipp accessibilityLabel={`Puls ${p.bpm}, Zone ${zone(p.bpm, maxPuls(new Date().getFullYear() - b.profil!.geburtsjahr))}`} onPress={() => r.push('/uhr')}><Reihe luft={5}><Icon z="herz" g={16} f={F.rot} /><T art="kopf" zahlen>{p.bpm}</T></Reihe></Tipp> : puls.verfuegbar() || WEB ? <Tipp accessibilityLabel="Garmin verbinden" hitSlop={12} onPress={() => r.push('/uhr')}><Icon z="herz" g={18} f={p.zustand === 'sucht' ? F.fast : F.text3} /></Tipp> : null}</Reihe></View><Rund glas z="liste" name="Ablauf" testID="ablauf" onPress={() => r.push('/ablauf')} /></Reihe>;
   if (!a.zeilen.length || fertig) return <View style={{ flex: 1, backgroundColor: F.grund }}>{kopf}<View style={{ flex: 1, justifyContent: 'center' }}><Leer z={fertig && gemacht(a) ? 'pokal' : 'liste'} titel={gemacht(a) ? 'Alles geschafft' : 'Keine Übung übrig'} text={gemacht(a) ? `${mz(gemacht(a), 'Satz', 'Sätze')} gespeichert. Noch Lust? Häng im Ablauf eine Übung an.` : 'Häng im Ablauf eine Übung an oder verwirf das Training.'} /></View><View style={{ padding: RAND, paddingBottom: Math.max(20, bottom), gap: 4 }}>{gemacht(a) > 0 ? <Knopf testID="beenden" titel="Training beenden" onPress={beenden} /> : <Knopf art="grau" titel="Training verwerfen" onPress={abbrechen} />}<Knopf art="text" titel="Übung anhängen" onPress={() => r.push('/ablauf')} /></View></View>;
 
-  const i = a.jetzt, z = a.zeilen[i], u = uebung(z.uebung), gym = b.gyms.find((g) => g.id === a.gym) ?? gymVon(b), v = vorschlag(u.id, b.trainings, gym, b.profil!, a.beginn), stange = stangeKg(u), s = stange ? scheiben(z.kg, stange) : [], klein = height < 720, hoehe = klein ? 140 : Math.max(190, Math.min(330, height * (stange ? 0.27 : 0.34))), gew = mitGewicht(u);
+  const i = a.jetzt, z = a.zeilen[i], u = uebung(z.uebung), gym = b.gyms.find((g) => g.id === a.gym) ?? gymVon(b), v = vorschlag(u.id, b.trainings, gym, b.profil!, a.beginn), stange = stangeKg(u), s = stange ? scheiben(z.kg, stange) : [], klein = height < 720, hoehe = klein ? 140 : Math.max(190, Math.min(330, height * (stange ? 0.27 : 0.34))), gew = mitGewicht(u), letzt = letztesMal(u.id, b.trainings, gym), zuletzt = (x: { kg: number; wdh: number }) => (x.kg ? `${kgText(x.kg)} × ${x.wdh}` : `${x.wdh}${u.zeit ? ' s' : ''}`);
   const sichern = () => { tick(); setMeldung(tr.satz(rir)); setRir(2); };
   return <View style={{ flex: 1, backgroundColor: F.grund }}>{kopf}
     <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingHorizontal: RAND, paddingBottom: 280, gap: 16 }}>
       <View style={{ borderRadius: 26, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: F.karte }}><Clip key={u.id} id={u.id} hoehe={hoehe} /></View>
       <Reihe style={{ alignItems: 'flex-start' }}><View style={{ flex: 1, gap: 3 }}><T art="titel2" testID="uebung-name">{u.name}</T><Reihe luft={6}><T art="unter" f={F.text2}>{z.fertig.length ? `Satz ${z.fertig.length + 1} von ${z.soll}` : v.kurz}</T><Info id={`gewicht:${u.id}`} name="Warum dieses Gewicht?" /></Reihe></View>
         <Rund z="info" name="Technik ansehen" g={40} onPress={() => r.push({ pathname: '/uebung/[id]', params: { id: u.id } })} /><Rund z="tausch" name="Übung tauschen" testID="tauschen" g={40} onPress={() => r.push({ pathname: '/tausch', params: { i } })} /></Reihe>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>{Array.from({ length: z.soll }, (_, k) => { const x = z.fertig[k], an = k === z.fertig.length; return <Tipp key={k} testID={`satz-${k}`} accessibilityLabel={x ? `Satz ${k + 1}, ${tr.satzText(u.id, x)}, bearbeiten` : `Satz ${k + 1}, offen`} onPress={() => r.push({ pathname: '/satz', params: { i, k } })} style={{ height: 40, minWidth: 64, paddingHorizontal: 14, borderRadius: 20, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: x ? F.feld : F.karte, borderWidth: 1.5, borderColor: an ? F.akzent : 'transparent' }}>{x && <Icon z="haken" g={14} f={F.akzent} dick="bold" />}<T art="unter" fett zahlen f={x ? F.text : an ? F.text : F.text2}>{x ? (gew ? `${kgText(x.kg)} × ${x.wdh}` : `${x.wdh}${u.zeit ? ' s' : ''}`) : `${k + 1}`}</T></Tipp>; })}<Rund z="plus" name="Satz dazu" g={40} grund={F.karte} f={F.text2} aus={z.soll >= 12} onPress={() => tr.satzDazu(i)} /></ScrollView>
+      <View style={{ gap: 8 }}>{letzt && <Reihe luft={6} style={{ paddingHorizontal: 4 }}><Icon z="verlauf" g={14} f={F.text2} /><T testID="letztes" art="fuss" f={F.text2} numberOfLines={1} style={{ flex: 1 }}>{letzt.fremd ? `${letzt.fremd}, ` : 'Letztes Mal, '}{relativ(letzt.t, jetzt)}</T></Reihe>}
+      <ScrollView ref={leiste} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, alignItems: 'center' }}>{Array.from({ length: z.soll }, (_, k) => { const x = z.fertig[k], an = k === z.fertig.length, alt = letzt?.saetze[k]; return <Tipp key={k} testID={`satz-${k}`} accessibilityLabel={x ? `Satz ${k + 1}, ${tr.satzText(u.id, x)}, bearbeiten` : `Satz ${k + 1}, offen${alt ? `, letztes Mal ${zuletzt(alt)}` : ''}`} onPress={() => r.push({ pathname: '/satz', params: { i, k } })} style={{ height: letzt ? 54 : 40, minWidth: letzt ? 78 : 64, paddingHorizontal: 14, borderRadius: letzt ? 18 : 20, borderCurve: 'continuous', gap: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: x ? F.feld : F.karte, borderWidth: 1.5, borderColor: an ? F.akzent : 'transparent' }}><Reihe luft={6}>{x && <Icon z="haken" g={14} f={F.akzent} dick="bold" />}<T art="unter" fett zahlen f={x ? F.text : an ? F.text : F.text2}>{x ? (gew ? `${kgText(x.kg)} × ${x.wdh}` : `${x.wdh}${u.zeit ? ' s' : ''}`) : `${k + 1}`}</T></Reihe>{letzt && <T testID={`letztes-${k}`} art="mini" zahlen f={F.text2}>{alt ? zuletzt(alt) : '–'}</T>}</Tipp>; })}<Rund z="plus" name="Satz dazu" g={40} grund={F.karte} f={F.text2} aus={z.soll >= 12} onPress={() => tr.satzDazu(i)} /></ScrollView></View>
       {stange > 0 && <View style={{ gap: 4 }}>{!klein && <Hantel kg={z.kg} stange={stange} hoehe={76} />}<T art="unter" f={F.text2} mitte>{s.length ? `Je Seite ${s.map((x) => kgText(x)).join(' + ')}` : 'Nur die Stange'}{stange === 10 ? ', Stange 10 kg' : ''}</T></View>}
       <Reihe luft={12}>{gew && <Groesse testID="kg" name={u.geraet === 'kurz' || u.geraet === 'kettle' ? 'kg je Hand' : 'kg'} wert={kgText(z.kg)} runter={() => tr.eingabe(i, { kg: schritt(u, z.kg, -1, gym) })} hoch={() => tr.eingabe(i, { kg: schritt(u, z.kg, 1, gym) })} runterAus={z.kg <= kleinstes(u)} hochAus={z.kg >= groesstes(u, gym)} setze={(n) => tr.eingabe(i, { kg: Math.max(kleinstes(u), Math.min(groesstes(u, gym), stange ? runde(u, n, gym) : Math.round(n * 4) / 4)) })} />}
         <Groesse testID="wdh" name={u.zeit ? 'Sekunden' : 'Wiederholungen'} wert={String(z.wdh)} runter={() => tr.eingabe(i, { wdh: z.wdh - (u.zeit ? 5 : 1) })} hoch={() => tr.eingabe(i, { wdh: z.wdh + (u.zeit ? 5 : 1) })} runterAus={z.wdh <= 1} setze={(n) => tr.eingabe(i, { wdh: Math.round(n) })} /></Reihe>

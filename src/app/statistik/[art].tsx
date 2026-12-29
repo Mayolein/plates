@@ -8,7 +8,7 @@ import { muskelScheibe } from '../../kern/level';
 import { kraftkurve, prognose, rekorde, saetzeJeMuskel, wochen } from '../../kern/statistik';
 import { TAG, datum, datumKurz, relativ } from '../../kern/zeit';
 import { Balken, Info, Karte, Leer, Liste, Reihe, Segment, T, Unterseite, Zeile } from '../../ui/basis';
-import { Kachel, Zahl, sportText, sportZeichen } from '../../ui/bausteine';
+import { Kachel, Zahl, SportZeile } from '../../ui/bausteine';
 import { Linie, Saeulen } from '../../ui/diagramme';
 import { Koerper } from '../../ui/koerper';
 import { F } from '../../ui/stil';
@@ -35,7 +35,7 @@ function Volumen() {
   return <Unterseite titel="Bewegtes Gewicht"><Segment name="Zeitraum" wert={n} onWert={(m) => { setN(m); setW(null); }} wahl={[{ w: 12, t: '3 Monate' }, { w: 26, t: '6 Monate' }, { w: 52, t: '1 Jahr' }]} />
     <Karte style={{ gap: 14 }}><View style={{ gap: 2 }}><Reihe luft={8}><T art="unter" f={F.text2}>{i === n - 1 ? 'Diese Woche' : `Woche ab ${datum(x.beginn)}`}</T><Info id="volumen" /></Reihe><T art="gross" zahlen rund>{tonnen(x.kg)}</T><T art="unter" f={F.text2}>{mz(x.einheiten, 'Training', 'Trainings')}{x.minuten >= 1 ? ` · ${Math.round(x.minuten)} Min.` : ''}</T></View><Saeulen werte={l.map((y) => y.kg)} namen={l.map((y) => datumKurz(y.beginn))} wahl={w} onWahl={setW} form={(v) => `${kg(Math.round(v / 100) / 10)} t`} h={200} /></Karte>
     <Karte><Reihe><Zahl wert={tonnen(schnitt)} name="Schnitt je Trainingswoche" /><Zahl wert={tonnen(Math.max(...l.map((y) => y.kg)))} name="stärkste Woche" /></Reihe></Karte>
-    {laeufe.length > 0 && <Liste titel="Ausdauer in dieser Woche">{laeufe.map((y) => <Zeile key={y.id} z={sportZeichen(y.art)} titel={y.art} unter={datum(y.beginn)} wert={sportText(y)} />)}</Liste>}
+    {laeufe.length > 0 && <Liste titel="Sport in dieser Woche">{laeufe.map((y) => <SportZeile key={y.id} l={y} unter={datum(y.beginn)} />)}</Liste>}
   </Unterseite>;
 }
 function Muskeln() {

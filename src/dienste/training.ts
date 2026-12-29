@@ -3,8 +3,10 @@ import { einheit, gymVon, koerperKg } from '../kern/bestand';
 import { uebung } from '../daten/uebungen';
 import { kg as kgText } from '../kern/format';
 import { mitGewicht } from '../kern/gewicht';
-import type { PlanZeile, Satz } from '../kern/typen';
+import { ordneZu } from '../kern/energie';
+import type { Lauf, PlanZeile, Satz } from '../kern/typen';
 import { VON_LIFTOFF, ohneDoppelte } from '../kern/liftoff';
+import { eigener, ohneGemessene } from '../kern/sport';
 import { tagKey } from '../kern/zeit';
 import * as health from './health';
 import * as pause from './pause';
@@ -62,11 +64,15 @@ export function aufwachen() {
   if (b.aktiv.pause && b.aktiv.pause.bis < Date.now()) pauseEnde(); if (b.einst.puls && puls.stand().zustand === 'aus') void puls.verbinde(b.einst.puls.id, b.einst.puls.name);
 }
 let gleicht = false;
-/** Läufe und Gewicht aus Apple Health holen */
+/** Sport und Gewicht aus Apple Health holen. Einträge von Hand und aus Liftoff bleiben, außer Health hat dieselbe Einheit gemessen. */
 export async function abgleich() {
   if (!hole().einst.health || !health.verfuegbar() || gleicht) return; gleicht = true;
   try {
-    await health.verbinde(); const ab = Date.now() - 365 * 86_400_000, [l, w] = await Promise.all([health.holeLaeufe(ab), health.holeGewicht(ab)]);
-    setze((b) => ({ laeufe: [...new Map([...b.laeufe.filter((x) => x.beginn < ab && !x.id.startsWith(VON_LIFTOFF)), ...ohneDoppelte(b.laeufe.filter((x) => x.id.startsWith(VON_LIFTOFF)), l), ...l].map((x) => [x.id, x])).values()].sort((p, q) => p.beginn - q.beginn), wiegen: [...new Map([...w, ...b.wiegen].map((x) => [x.tag, x])).values()].sort((p, q) => p.tag.localeCompare(q.tag)) }));
+    await health.verbinde(); const ab = Date.now() - 365 * 86_400_000, [m, w] = await Promise.all([health.holeSport(ab), health.holeGewicht(ab)]);
+    setze((b) => {
+      const { trainings, laeufe: l } = ordneZu(b.trainings, m), lo = (x: Lauf) => x.id.startsWith(VON_LIFTOFF);
+      const laeufe = [...b.laeufe.filter((x) => x.beginn < ab && !lo(x) && !eigener(x)), ...ohneGemessene(b.laeufe.filter(eigener), l), ...ohneDoppelte(b.laeufe.filter(lo), l), ...l];
+      return { trainings, laeufe: [...new Map(laeufe.map((x) => [x.id, x])).values()].sort((p, q) => p.beginn - q.beginn), wiegen: [...new Map([...w, ...b.wiegen].map((x) => [x.tag, x])).values()].sort((p, q) => p.tag.localeCompare(q.tag)) };
+    });
   } catch (e) { console.warn('Health', e); } finally { gleicht = false; }
 }

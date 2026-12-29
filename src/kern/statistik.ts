@@ -1,4 +1,5 @@
 import { MUSKELN, uebung } from '../daten/uebungen';
+import { sportLast } from './sport';
 import type { Eintrag, Lauf, Muskel, Satz, Training, Uebung } from './typen';
 import { STUNDE, plusTage, wochenbeginn, wochenZwischen } from './zeit';
 
@@ -77,11 +78,11 @@ export function neueRekorde(vorher: Training[], t: Training): Rekord[] {
 export type Zustand = 'bereit' | 'fast' | 'muede';
 export interface Erholung { muskel: Muskel; last: number; zustand: Zustand; bereitIn: number }
 const TAU = 30;
-/** Geschätzte Ermüdung: Sätze klingen mit der Zeit ab, Läufe zählen für die Beine. Kein Messwert. */
+/** Geschätzte Ermüdung: Sätze klingen mit der Zeit ab, Sport zählt je nach Art. Kein Messwert. */
 export function erholung(trainings: Training[], laeufe: Lauf[], jetzt: number): Erholung[] {
   const o = Object.fromEntries(MUSKELN.map((m) => [m, 0])) as Record<Muskel, number>, ab = (t: number) => Math.exp(-(jetzt - t) / STUNDE / TAU);
   for (const t of trainings) { if (jetzt - t.ende > 240 * STUNDE || t.ende > jetzt + STUNDE) continue; const f = Math.min(1, ab(t.ende));
     for (const e of t.eintraege) { const u = uebung(e.uebung); for (const s of e.saetze) { const h = 1.15 - s.rir * 0.075; for (const m of u.haupt) o[m] += h * f; for (const m of u.helfer) o[m] += (h * f) / 2; } } }
-  for (const l of laeufe) { const t = l.beginn + l.minuten * 60000; if (jetzt - t > 240 * STUNDE || t > jetzt + STUNDE) continue; const n = Math.min(12, (l.minuten / 8)) * Math.min(1, ab(t)); o.vorne += n; o.waden += n; o.hinten += n * 0.7; }
+  for (const l of laeufe) { const t = l.beginn + l.minuten * 60000; if (jetzt - t > 240 * STUNDE || t > jetzt + STUNDE) continue; const f = Math.min(1, ab(t)); for (const [m, n] of sportLast(l)) o[m] += n * f; }
   return MUSKELN.map((muskel) => { const last = o[muskel]; return { muskel, last, zustand: last > 4 ? 'muede' : last > 1.6 ? 'fast' : 'bereit', bereitIn: last > 1.6 ? Math.ceil(TAU * Math.log(last / 1.6)) : 0 }; });
 }

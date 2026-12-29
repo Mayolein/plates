@@ -68,6 +68,15 @@ export interface Vorschlag { kg: number; /** angepeilte Wiederholungen */ ziel: 
 type Alt = { t: Training; e: Eintrag };
 export const verlauf = (trainings: Training[], id: string): Alt[] => trainings.flatMap((t) => t.eintraege.filter((e) => e.uebung === id && !e.fremd && e.saetze.length).map((e) => ({ t, e })));
 
+export interface Letztes { t: number; saetze: Satz[]; /** Name einer nur ähnlichen Übung aus dem Import */ fremd?: string }
+/** Sätze vom letzten Mal. An Maschinen zählt zuerst dasselbe Gym, weil sich ihre Gewichte nicht vergleichen lassen. Ähnliche Übungen aus dem Import nur, wenn es sonst nichts gibt. */
+export function letztesMal(id: string, trainings: Training[], gym: Gym): Letztes | null {
+  const alle = verlauf(trainings, id), x = (gymGebunden(uebung(id)) ? alle.filter((y) => y.t.gym === gym.id).at(-1) : undefined) ?? alle.at(-1);
+  if (x) return { t: x.t.beginn, saetze: x.e.saetze };
+  for (const t of [...trainings].reverse()) { const e = t.eintraege.find((y) => y.uebung === id && y.fremd && y.saetze.length); if (e) return { t: t.beginn, saetze: e.saetze, fremd: e.fremd }; }
+  return null;
+}
+
 export function vorschlag(id: string, trainings: Training[], gym: Gym, p: Profil, jetzt: number): Vorschlag {
   const u = uebung(id), alle = verlauf(trainings, id), hier = gymGebunden(u) ? alle.filter((x) => x.t.gym === gym.id) : alle, basis = hier.length ? hier : alle;
   const pa = pause(muskelZeiten(trainings, u.haupt[0]), jetzt), proz = pa ? Math.round(pa.faktor * 100) : 100, einheit = u.zeit ? 'Sekunden' : 'Wiederholungen';
