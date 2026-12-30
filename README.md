@@ -34,5 +34,8 @@ Kosten: Das Repository ist öffentlich, damit sind die Mac-Minuten von GitHub ko
 
 Persönliche Trainingsdaten gehören nicht ins Repository. Der Import-Test mit einer echten Datei läuft über `LIFTOFF=/pfad/datei.csv`.
 
+## Essen per Foto (Test)
+`modules/essen-ki` schickt das Foto an Apples Sprachmodell auf dem iPhone (iOS 27, Apple Intelligence). Es nennt nur, was es sieht. Kalorien und Eiweiß kommen aus `src/daten/lebensmittel.ts`, gerundete Richtwerte. Im Simulator läuft das Modell nicht.
+
 ## Quellen
 Bewegungen: [free-exercise-3d](https://github.com/webmatehq/free-exercise-3d) (CC0), Körper: MakeHuman (CC0). Rudern mit Band, Pike-Liegestütze, Nordic Curls, Wadenheben einbeinig und Hip Thrust einbeinig sind eigene Bewegungen.

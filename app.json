@@ -9,6 +9,7 @@
     "web": { "output": "single", "favicon": "./assets/favicon.png" },
     "plugins": [
       ["expo-router", { "asyncRoutes": false }], "expo-image", "expo-font", "expo-sqlite", "expo-sharing", "expo-document-picker",
+      ["expo-image-picker", { "cameraPermission": "Plates erkennt auf deinem Foto, was du isst. Das Foto bleibt auf deinem iPhone.", "photosPermission": "Plates erkennt auf deinem Foto, was du isst. Das Foto bleibt auf deinem iPhone.", "microphonePermission": false }],
       ["expo-video", { "supportsBackgroundPlayback": false, "supportsPictureInPicture": false }],
       ["expo-splash-screen", { "backgroundColor": "#000000", "image": "./assets/splash.png", "imageWidth": 260 }],
       ["expo-notifications", {}],
