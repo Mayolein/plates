@@ -112,7 +112,12 @@ jobs:
           cat > "$RUNNER_TEMP/sauber.sh" <<'SAUBER'
           sed -E 's/(Apple|iPhone) (Distribution|Development|Developer): [^"(]*/\1 \2: … /g; s/[[:alnum:]._%+-]+@[[:alnum:].-]+\.[a-z]+/…/g'
           SAUBER
-          xcodebuild archive -workspace ios/Plates.xcworkspace -scheme Plates -configuration Release -destination 'generic/platform=iOS' -archivePath build/Plates.xcarchive > archiv.log 2>&1 || { (grep -E "error:|ARCHIVE" archiv.log; tail -40 archiv.log) | bash "$RUNNER_TEMP/sauber.sh"; exit 1; }
+          # Auf einem ausgelasteten Mac läuft Expos Suche nach Modulen manchmal in ihre 5-Sekunden-Grenze. Expo rät dann, neu zu bauen, das Fertige bleibt erhalten.
+          for n in 1 2 3; do
+            xcodebuild archive -workspace ios/Plates.xcworkspace -scheme Plates -configuration Release -destination 'generic/platform=iOS' -archivePath build/Plates.xcarchive > archiv.log 2>&1 && break
+            [ $n -lt 3 ] && grep -q "Build again to retry the scan" archiv.log && ! grep -qE "\.swift:[0-9]+:[0-9]+: error:" archiv.log && { echo "Modulsuche zu langsam, Versuch $((n + 1))"; continue; }
+            (grep -E "error:|ARCHIVE" archiv.log; tail -40 archiv.log) | bash "$RUNNER_TEMP/sauber.sh"; exit 1
+          done
           echo "Archiv fertig"
       - name: Zu TestFlight hochladen
         if: inputs.ziel == 'testflight'
