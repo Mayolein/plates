@@ -16,13 +16,13 @@ public final class EssenKiModule: Module {
       return Stand.jetzt()
     }
 
-    AsyncFunction("erkenne") { (uri: String, namen: [String], anleitung: String) async -> [String: Any] in
+    AsyncFunction("erkenne") { (uri: String, namen: [String], gefaesse: [String], anleitung: String) async -> [String: Any] in
       let beginn = Date()
       var aus = Stand.jetzt()
       #if canImport(FoundationModels) && compiler(>=6.4)
       if #available(iOS 27.0, *) {
         do {
-          let (json, tokens) = try await Erkennung.frage(uri: uri, namen: namen, anleitung: anleitung)
+          let (json, tokens) = try await Erkennung.frage(uri: uri, namen: namen, gefaesse: gefaesse, anleitung: anleitung)
           aus["json"] = json
           aus["tokens"] = tokens
         } catch {
@@ -123,7 +123,7 @@ enum Fehlertext {
 @available(iOS 27.0, *)
 enum Erkennung {
   /// namen: feste Lebensmittelliste. Leer heißt freie Antwort, das braucht weniger Platz im Modell.
-  static func frage(uri: String, namen: [String], anleitung: String) async throws -> (String, Int) {
+  static func frage(uri: String, namen: [String], gefaesse: [String], anleitung: String) async throws -> (String, Int) {
     guard let url = URL(string: uri),
       let quelle = CGImageSourceCreateWithURL(url as CFURL, nil),
       let bild = CGImageSourceCreateImageAtIndex(quelle, 0, nil)
@@ -142,19 +142,23 @@ enum Erkennung {
           name: "lebensmittel", description: "Der passendste Eintrag aus der Liste",
           schema: DynamicGenerationSchema(name: "Lebensmittel", anyOf: namen)))
     }
+    felder.append(
+      DynamicGenerationSchema.Property(
+        name: "gefaess", description: "Bei Getränken das Gefäß. Kleine Flasche: kurz und gedrungen, etwa 0,33 Liter. Große Flasche: hoch und schlank, ab 0,5 Liter.",
+        schema: DynamicGenerationSchema(name: "Gefaess", anyOf: gefaesse)))
     let teil = DynamicGenerationSchema(name: "Teil", properties: felder)
     let wurzel = DynamicGenerationSchema(
       name: "Mahlzeit",
       properties: [
         DynamicGenerationSchema.Property(
-          name: "teile", description: "Jedes sichtbare Lebensmittel genau einmal. Leer, wenn kein Essen zu sehen ist.",
+          name: "teile", description: "Jedes sichtbare Lebensmittel und Getränk genau einmal. Leer, wenn kein Essen zu sehen ist.",
           schema: DynamicGenerationSchema(arrayOf: teil, minimumElements: 0, maximumElements: 6))
       ])
     let schema = try GenerationSchema(root: wurzel, dependencies: [])
     let sitzung = LanguageModelSession(model: SystemLanguageModel.default, instructions: anleitung)
     let anhang = Attachment(bild, orientation: lage)
     let frage = Prompt {
-      "Nenne alle Lebensmittel auf diesem Foto."
+      "Nenne alle Lebensmittel und Getränke auf diesem Foto."
       anhang
     }
     let antwort = try await sitzung.respond(to: frage, schema: schema, options: GenerationOptions(maximumResponseTokens: 400))

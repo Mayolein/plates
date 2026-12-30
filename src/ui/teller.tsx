@@ -3,7 +3,7 @@ import { ActivityIndicator, Image, TextInput, View } from 'react-native';
 import { beispiel, buildNr, erkenne, waehleFoto } from '../dienste/essenfoto';
 import { teileText } from '../dienste/teilen';
 import { zahl } from '../kern/format';
-import { PORTION, alsMahlzeit, ausAntwort, erklaere, suchLebensmittel, teilWert, testbericht, type KiAntwort, type Teil } from '../kern/mahlzeit';
+import { alsMahlzeit, ausAntwort, erklaere, groessen, lebensmittel, literText, startGroesse, suchLebensmittel, teilWert, testbericht, type KiAntwort, type Teil } from '../kern/mahlzeit';
 import type { Mahlzeit } from '../kern/typen';
 import { Icon, Karte, Knopf, Liste, Reihe, Rund, Segment, T, Tipp, Zaehl, Zeile, geschafft } from './basis';
 import { Auftritt } from './bewegung';
@@ -30,9 +30,9 @@ export function Teller({ onAn, onDazu }: { onAn: (an: boolean) => void; onDazu: 
   if (l.art === 'zu') return <Reihe luft={10}><Knopf testID="f-kamera" z="kamera" titel="Teller fotografieren" onPress={() => void neu('kamera')} style={{ flex: 1 }} /><Rund testID="f-fotos" z="fotos" name="Aus Fotos wählen" g={50} onPress={() => void neu('fotos')} /></Reihe>;
 
   if (wahl !== null) {
-    const nimm = (name: string) => { setTeile(wahl === 'neu' ? (teile.some((t) => t.name === name) ? teile : [...teile, { gesehen: '', name, portion: 1 }]) : teile.map((t, i) => (i === wahl ? { ...t, name } : t)).filter((t, i) => i === wahl || t.name !== name)); setWahl(null); }, treffer = suchLebensmittel(q).slice(0, 30);
+    const nimm = (name: string) => { setTeile(wahl === 'neu' ? (teile.some((t) => t.name === name) ? teile : [...teile, { gesehen: '', name, portion: startGroesse(name) }]) : teile.map((t, i) => (i === wahl ? { ...t, name, portion: startGroesse(name) } : t)).filter((t, i) => i === wahl || t.name !== name)); setWahl(null); }, treffer = suchLebensmittel(q).slice(0, 30);
     return <><Reihe style={{ backgroundColor: F.karte, borderRadius: 22, paddingHorizontal: 14, height: 44 }} luft={8}><Icon z="suche" g={18} f={F.text2} /><TextInput testID="f-suche" accessibilityLabel="Lebensmittel suchen" value={q} onChangeText={setQ} placeholder="Lebensmittel oder Gericht" placeholderTextColor={F.text2} autoCorrect={false} keyboardAppearance="dark" returnKeyType="search" selectionColor={F.akzent} style={[TEXT.text, { lineHeight: undefined, flex: 1, minWidth: 0, color: F.text, fontFamily: SCHRIFT, outlineStyle: 'none' } as object]} /></Reihe>
-      {treffer.length ? <Liste>{treffer.map((x) => <Zeile key={x.name} testID={`f-l-${x.name}`} titel={x.name} unter={`${x.kcal} kcal je 100 g`} pfeil={false} onPress={() => nimm(x.name)} />)}</Liste> : <T f={F.text2} mitte>Nichts gefunden. Trag es sonst von Hand ein.</T>}
+      {treffer.length ? <Liste>{treffer.map((x) => <Zeile key={x.name} testID={`f-l-${x.name}`} titel={x.name} unter={`${x.kcal} kcal je 100 ${x.ml ? 'ml' : 'g'}`} pfeil={false} onPress={() => nimm(x.name)} />)}</Liste> : <T f={F.text2} mitte>Nichts gefunden. Trag es sonst von Hand ein.</T>}
       <Knopf titel="Zurück" art="text" onPress={() => setWahl(null)} /></>;
   }
   const m = alsMahlzeit(teile), waehle = (w: number | 'neu') => { setQ(''); setWahl(w); };
@@ -43,9 +43,9 @@ export function Teller({ onAn, onDazu }: { onAn: (an: boolean) => void; onDazu: 
     {l.art === 'da' && <>
       {!teile.length && <T f={F.text2} mitte>Kein Essen erkannt. Füg es selbst hinzu oder nimm ein neues Foto auf.</T>}
       {teile.map((t, i) => { const w = teilWert(t); return <Auftritt key={`${t.name}-${t.gesehen}`} nach={i * 70}><Karte rand={14}><View style={{ gap: 10 }}>
-        <Reihe><Tipp testID={`f-t-${i}`} accessibilityLabel={`${t.name ?? t.gesehen} ändern`} onPress={() => waehle(i)} style={{ flex: 1, minHeight: 40, justifyContent: 'center' }}><Reihe luft={6}><T fett numberOfLines={1} style={{ flexShrink: 1 }}>{t.name ?? t.gesehen}</T><Icon z="runter" g={14} f={F.text2} /></Reihe><T art="unter" f={F.text2} zahlen>{t.name ? `${w.g} g · ${zahl(Math.round(w.kcal))} kcal · ${Math.round(w.eiweiss)} g Eiweiß` : 'Kenne ich nicht. Tippe, um etwas Ähnliches zu wählen.'}</T></Tipp>
+        <Reihe><Tipp testID={`f-t-${i}`} accessibilityLabel={`${t.name ?? t.gesehen} ändern`} onPress={() => waehle(i)} style={{ flex: 1, minHeight: 40, justifyContent: 'center' }}><Reihe luft={6}><T fett numberOfLines={1} style={{ flexShrink: 1 }}>{t.name ?? t.gesehen}</T><Icon z="runter" g={14} f={F.text2} /></Reihe><T art="unter" f={F.text2} zahlen>{t.name ? `${lebensmittel(t.name)?.ml ? literText(w.g) : `${w.g} g`} · ${zahl(Math.round(w.kcal))} kcal · ${Math.round(w.eiweiss)} g Eiweiß` : 'Kenne ich nicht. Tippe, um etwas Ähnliches zu wählen.'}</T></Tipp>
           <Rund z="muell" name={`${t.name ?? t.gesehen} entfernen`} g={36} grund="transparent" f={F.text2} onPress={() => setTeile(teile.filter((_, j) => j !== i))} /></Reihe>
-        {t.name && <Segment name={`Portion ${t.name}`} wert={t.portion} onWert={(portion) => setTeile(teile.map((x, j) => (j === i ? { ...x, portion } : x)))} wahl={PORTION} />}</View></Karte></Auftritt>; })}
+        {t.name && <Segment name={`${lebensmittel(t.name)?.ml ? 'Größe' : 'Portion'} ${t.name}`} wert={t.portion} onWert={(portion) => setTeile(teile.map((x, j) => (j === i ? { ...x, portion } : x)))} wahl={groessen(t.name)} />}</View></Karte></Auftritt>; })}
       <Knopf testID="f-neu" z="plus" titel="Etwas hinzufügen" art="text" onPress={() => waehle('neu')} />
       {!!m.name && <Reihe style={{ justifyContent: 'center' }} luft={16}><Zaehl art="titel2" wert={m.kcal} dauer={350} form={(n) => `~${zahl(Math.round(n))} kcal`} /><Zaehl art="titel2" f={F.text2} wert={m.eiweiss} dauer={350} form={(n) => `~${Math.round(n)} g Eiweiß`} /></Reihe>}
       <Knopf testID="f-dazu" titel="Eintragen" art={m.name ? 'voll' : 'grau'} aus={!m.name} onPress={() => { onDazu(m); zu(); }} />

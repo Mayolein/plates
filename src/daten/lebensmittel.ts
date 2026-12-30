@@ -3,7 +3,7 @@
  * abgeglichen mit "Nährwert-ABC" (Krankenkassen, 2023) und der Eiweißtabelle der Verbraucherzentrale Baden-Württemberg (2023).
  * g = normale Portion in Gramm. auch = andere Wörter, unter denen die Erkennung dasselbe meint.
  */
-export interface Lebensmittel { name: string; kcal: number; ew: number; g: number; auch: string[] }
+export interface Lebensmittel { name: string; kcal: number; ew: number; g: number; auch: string[]; /** nur bei Getränken: übliche Größen in ml, dann ist g die normale Menge in ml */ ml?: number[] }
 const T = `
 Reis|130|2.6|180|Basmatireis,Jasminreis,weißer Reis,Gemüsereis
 Vollkornreis|125|2.8|180|Naturreis,brauner Reis
@@ -142,14 +142,20 @@ Pudding|110|3|150|Milchreis,Mousse
 Chips|535|6|50|Kartoffelchips,Nachos,Tortillachips
 Popcorn|400|10|30|
 Proteinriegel|360|33|55|Eiweißriegel
-Proteinshake|65|9|350|Eiweißshake,Shake
-Milch|65|3.4|250|
-Kaffee mit Milch|35|1.9|250|Cappuccino,Latte Macchiato,Milchkaffee
-Saft|45|0.5|250|Orangensaft,Apfelsaft,Smoothie
-Limonade|42|0|330|Cola,Limo,Softdrink
-Bier|43|0.5|500|
-Wein|80|0.1|200|Rotwein,Weißwein
-Kaffee oder Tee|2|0.2|250|Kaffee,Tee,Espresso,Americano,schwarzer Kaffee
-Wasser|0|0|300|Mineralwasser,Sprudel
+Proteinshake|65|9|300|Eiweißshake,Shake|200,300,400,500
+Milch|65|3.4|250|Kakao|100,200,250,500
+Kaffee mit Milch|35|1.9|250|Cappuccino,Latte Macchiato,Milchkaffee,Latte|150,250,350,450
+Saft|45|0.5|200|Orangensaft,Apfelsaft,Smoothie|200,300,500,1000
+Saftschorle|24|0.2|500|Apfelschorle,Schorle|200,330,500,1000
+Limonade|42|0|330|Cola,Limo,Softdrink,Spezi,Fanta,Sprite,Eistee,Energydrink|200,330,500,1000
+Limonade ohne Zucker|1|0|330|Cola Zero,Cola light,Zero Cola,Energydrink ohne Zucker|200,330,500,1000
+Bier|43|0.5|500|Pils,Pilsner,Helles,Weizenbier,Weißbier,Bierflasche,Lager|200,330,500,1000
+Alkoholfreies Bier|25|0.4|500|Bier alkoholfrei|200,330,500,1000
+Radler|38|0.3|500|Alster,Biermischgetränk|200,330,500,1000
+Wein|80|0.1|200|Rotwein,Weißwein,Roséwein,Sekt,Prosecco|100,150,200,250
+Schnaps|230|0|20|Wodka,Whisky,Gin,Rum,Likör|20,40,60,80
+Cocktail|110|0.2|300|Longdrink,Aperol Spritz,Gin Tonic|200,300,400,500
+Kaffee oder Tee|2|0.2|250|Kaffee,Tee,Espresso,Americano,schwarzer Kaffee|50,150,250,400
+Wasser|0|0|500|Mineralwasser,Sprudel|200,330,500,1000
 `;
-export const LEBENSMITTEL: Lebensmittel[] = T.trim().split('\n').map((z) => { const [name, kcal, ew, g, auch] = z.split('|'); return { name, kcal: Number(kcal), ew: Number(ew), g: Number(g), auch: auch ? auch.split(',') : [] }; });
+export const LEBENSMITTEL: Lebensmittel[] = T.trim().split('\n').map((z) => { const [name, kcal, ew, g, auch, ml] = z.split('|'); return { name, kcal: Number(kcal), ew: Number(ew), g: Number(g), auch: auch ? auch.split(',') : [], ...(ml ? { ml: ml.split(',').map(Number) } : {}) }; });

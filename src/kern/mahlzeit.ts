@@ -7,11 +7,23 @@ export const lebensmittel = (name: string) => JE.get(name);
 /** Eintrag, den die KI wählt, wenn nichts aus der Liste passt */
 export const ANDERES = 'Etwas anderes';
 export const NAMEN = [...LEBENSMITTEL.map((l) => l.name), ANDERES];
-export const ANLEITUNG = 'Du erkennst Essen auf Fotos. Nenne nur, was du wirklich siehst, jedes Lebensmittel einmal. Nenne ein fertiges Gericht wie Pizza oder Döner als Ganzes und zerlege es nicht. Beschreibe keine Teller und kein Besteck. Antworte auf Deutsch.';
+export const ANLEITUNG = 'Du erkennst Essen auf Fotos. Nenne nur, was du wirklich siehst, jedes Lebensmittel einmal. Nenne ein fertiges Gericht wie Pizza oder Döner als Ganzes und zerlege es nicht. Nenne auch Getränke, eine Bierflasche ist zum Beispiel Bier. Beschreibe keine Teller und kein Besteck. Antworte auf Deutsch.';
 
 /** Portionen als Vielfaches der normalen */
 export const PORTION = [{ w: 0.6, t: 'Klein' }, { w: 1, t: 'Normal' }, { w: 1.5, t: 'Groß' }];
 export interface Teil { /** was die KI geschrieben hat */ gesehen: string; /** Name aus der Liste, null = noch offen */ name: string | null; portion: number }
+
+/** Worin das Getränk steckt. Daraus wird die vorgeschlagene Größe, ablesen kann die KI sie meist nicht. */
+export const GEFAESSE = ['Kein Getränk', 'Kleine Flasche', 'Große Flasche', 'Dose', 'Glas', 'Tasse'];
+const FASST: Record<string, number> = { 'Kleine Flasche': 330, 'Große Flasche': 500, Dose: 330, Tasse: 200 };
+export const literText = (ml: number) => `${String(ml / 1000).replace('.', ',')} l`;
+/** Auswahl zum Antippen: Portionen beim Essen, Liter beim Trinken */
+export const groessen = (name: string) => JE.get(name)?.ml?.map((w) => ({ w, t: literText(w) })) ?? PORTION;
+/** Startwert: bei Getränken Milliliter, passend zum Gefäß, sonst die normale Portion */
+export function startGroesse(name: string | null, gefaess?: string): number {
+  const l = name ? JE.get(name) : undefined; if (!l?.ml) return 1;
+  const ziel = (gefaess && FASST[gefaess]) || l.g; return l.ml.reduce((a, x) => (Math.abs(x - ziel) < Math.abs(a - ziel) ? x : a));
+}
 
 const worte = (x: string) => schlicht(x).split(/[^a-z0-9]+/).filter(Boolean);
 const FORMEN = LEBENSMITTEL.flatMap((l) => [l.name, ...l.auch].map((n) => ({ l, w: worte(n) })));
@@ -35,14 +47,14 @@ export function ausAntwort(json: string): Teil[] | null {
   const aus: Teil[] = [];
   for (const t of l) {
     const gesehen = typeof t?.gesehen === 'string' ? t.gesehen.trim().slice(0, 60) : '', wahl = typeof t?.lebensmittel === 'string' ? JE.get(t.lebensmittel) : undefined, name = (wahl ?? finde(gesehen))?.name ?? null;
-    if (!name && !gesehen) continue; if (aus.some((y) => (name ? y.name === name : !y.name && y.gesehen === gesehen))) continue; aus.push({ gesehen, name, portion: 1 });
+    if (!name && !gesehen) continue; if (aus.some((y) => (name ? y.name === name : !y.name && y.gesehen === gesehen))) continue; aus.push({ gesehen, name, portion: startGroesse(name, typeof t?.gefaess === 'string' ? t.gefaess : undefined) });
   }
   return aus.slice(0, 8);
 }
-export const teilWert = (t: Teil) => { const l = t.name ? JE.get(t.name) : undefined, g = l ? Math.round((l.g * t.portion) / 5) * 5 : 0; return { g, kcal: l ? (l.kcal * g) / 100 : 0, eiweiss: l ? (l.ew * g) / 100 : 0 }; };
+export const teilWert = (t: Teil) => { const l = t.name ? JE.get(t.name) : undefined, g = l?.ml ? t.portion : l ? Math.round((l.g * t.portion) / 5) * 5 : 0; return { g, kcal: l ? (l.kcal * g) / 100 : 0, eiweiss: l ? (l.ew * g) / 100 : 0 }; };
 export function alsMahlzeit(teile: Teil[]): Pick<Mahlzeit, 'name' | 'kcal' | 'eiweiss'> {
   const da = teile.filter((t) => t.name), w = da.map(teilWert);
-  return { name: da.map((t) => t.name).join(', ').slice(0, 80), kcal: Math.round(w.reduce((a, x) => a + x.kcal, 0) / 10) * 10, eiweiss: Math.round(w.reduce((a, x) => a + x.eiweiss, 0)) };
+  return { name: da.map((t) => (JE.get(t.name!)?.ml ? `${t.name} ${literText(t.portion)}` : t.name)).join(', ').slice(0, 80), kcal: Math.round(w.reduce((a, x) => a + x.kcal, 0) / 10) * 10, eiweiss: Math.round(w.reduce((a, x) => a + x.eiweiss, 0)) };
 }
 
 /** Was das iPhone zurückmeldet */

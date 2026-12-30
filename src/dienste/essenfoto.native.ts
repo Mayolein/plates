@@ -1,9 +1,9 @@
 import Constants from 'expo-constants';
 import { requireOptionalNativeModule } from 'expo';
 import * as Bilder from 'expo-image-picker';
-import { ANLEITUNG, NAMEN, type KiAntwort } from '../kern/mahlzeit';
+import { ANLEITUNG, GEFAESSE, NAMEN, type KiAntwort } from '../kern/mahlzeit';
 
-interface Modul { erkenne(uri: string, namen: string[], anleitung: string): Promise<KiAntwort> }
+interface Modul { erkenne(uri: string, namen: string[], gefaesse: string[], anleitung: string): Promise<KiAntwort> }
 const M = requireOptionalNativeModule<Modul>('EssenKi');
 export const beispiel = false;
 export const buildNr = () => String(Constants.expoConfig?.ios?.buildNumber ?? '?');
@@ -16,8 +16,8 @@ export async function waehleFoto(quelle: 'kamera' | 'fotos'): Promise<string | '
 export async function erkenne(uri: string): Promise<KiAntwort> {
   if (!M) return { fehler: 'ohne-sdk' };
   try {
-    const a = await M.erkenne(uri, NAMEN, ANLEITUNG);
+    const a = await M.erkenne(uri, NAMEN, GEFAESSE, ANLEITUNG);
     // Passt die Liste nicht ins Modell, darf es frei antworten. Die Zuordnung macht dann finde().
-    return a.fehler === 'zu-lang' || a.fehler === 'schema' ? { ...(await M.erkenne(uri, [], ANLEITUNG)), details: `Erster Versuch mit Liste: ${a.details ?? a.fehler}` } : a;
+    return a.fehler === 'zu-lang' || a.fehler === 'schema' ? { ...(await M.erkenne(uri, [], GEFAESSE, ANLEITUNG)), details: `Erster Versuch mit Liste: ${a.details ?? a.fehler}` } : a;
   } catch (e) { return { fehler: 'unbekannt', details: String(e) }; }
 }
