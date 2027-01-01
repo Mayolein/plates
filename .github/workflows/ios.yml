@@ -105,6 +105,12 @@ jobs:
           for d in "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do mkdir -p "$d"; cp "$S"/*.mobileprovision "$d/"; done
           N=$(security find-identity -v -p codesigning "$BUND" | grep -c "Apple Distribution" || true)
           [ "$N" = 1 ] || { echo "::error::Das Zertifikat ist im Schlüsselbund nicht gültig (gefunden: $N)"; exit 1; }
+      # Prüft Apples Texterkennung an einem erfundenen Etikett. Nur zur Auskunft, hält den Build nicht auf.
+      - name: Etikett lesen
+        continue-on-error: true
+        run: |
+          swiftc -parse-as-library modules/essen-ki/ios/Texterkennung.swift tests/etikett/probe.swift -o "$RUNNER_TEMP/probe"
+          for f in tests/etikett/*.png; do "$RUNNER_TEMP/probe" "$f" > "$RUNNER_TEMP/zeilen.json"; ETIKETT="$RUNNER_TEMP/zeilen.json" npx vitest run tests/etikett.test.ts -t "Apples Texterkennung"; done
       - name: Archiv für TestFlight bauen
         if: inputs.ziel == 'testflight'
         run: |

@@ -16,7 +16,7 @@ describe('Lebensmittel', () => {
 describe('Antwort der KI', () => {
   const a = (teile: unknown) => ausAntwort(JSON.stringify({ teile }));
   it('ordnet zu, lässt Doppeltes weg und Unbekanntes offen', () => {
-    expect(a([{ gesehen: 'Reis', lebensmittel: 'Reis' }, { gesehen: 'Jasminreis' }, { gesehen: 'Brokkoli', lebensmittel: ANDERES }, { gesehen: 'Zorbel', lebensmittel: ANDERES }, null, {}])).toEqual([{ gesehen: 'Reis', name: 'Reis', portion: 1 }, { gesehen: 'Brokkoli', name: 'Brokkoli', portion: 1 }, { gesehen: 'Zorbel', name: null, portion: 1 }]);
+    expect(a([{ gesehen: 'Reis', lebensmittel: 'Reis' }, { gesehen: 'Jasminreis' }, { gesehen: 'Brokkoli', lebensmittel: 'Bier' }, { gesehen: 'Zorbel', lebensmittel: ANDERES }, null, {}])).toEqual([{ gesehen: 'Reis', name: 'Reis', portion: 1 }, { gesehen: 'Brokkoli', name: 'Brokkoli', portion: 1 }, { gesehen: 'Zorbel', name: null, portion: 1 }]);
     expect(a([])).toEqual([]); expect(ausAntwort('kaputt')).toBeNull(); expect(ausAntwort('null')).toBeNull(); expect(ausAntwort('{"teile":3}')).toBeNull();
   });
   it('rechnet Portionen mit festen Werten', () => {

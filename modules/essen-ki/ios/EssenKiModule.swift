@@ -16,6 +16,11 @@ public final class EssenKiModule: Module {
       return Stand.jetzt()
     }
 
+    AsyncFunction("lies") { (uri: String) -> [String: Any] in
+      guard let url = URL(string: uri) else { return ["fehler": "Adresse nicht lesbar"] }
+      do { return ["zeilen": try Texterkennung.lies(url)] } catch { return ["fehler": Fehlertext.alles(error)] }
+    }
+
     AsyncFunction("erkenne") { (uri: String, namen: [String], gefaesse: [String], anleitung: String) async -> [String: Any] in
       let beginn = Date()
       var aus = Stand.jetzt()
@@ -139,7 +144,7 @@ enum Erkennung {
     if !namen.isEmpty {
       felder.append(
         DynamicGenerationSchema.Property(
-          name: "lebensmittel", description: "Der passendste Eintrag aus der Liste",
+          name: "lebensmittel", description: "Der Eintrag, der genau dazu passt, sonst der letzte Eintrag",
           schema: DynamicGenerationSchema(name: "Lebensmittel", anyOf: namen)))
     }
     felder.append(
@@ -158,10 +163,10 @@ enum Erkennung {
     let sitzung = LanguageModelSession(model: SystemLanguageModel.default, instructions: anleitung)
     let anhang = Attachment(bild, orientation: lage)
     let frage = Prompt {
-      "Nenne alle Lebensmittel und Getränke auf diesem Foto."
+      "Welche Lebensmittel und Getränke sind auf diesem Foto im Vordergrund?"
       anhang
     }
-    let antwort = try await sitzung.respond(to: frage, schema: schema, options: GenerationOptions(maximumResponseTokens: 400))
+    let antwort = try await sitzung.respond(to: frage, schema: schema, options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: 400))
     return (antwort.content.jsonString, antwort.usage.input.totalTokenCount)
   }
 }
