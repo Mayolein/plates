@@ -1,3 +1,4 @@
+import CoreML
 import Foundation
 import ImageIO
 import Vision
@@ -14,11 +15,8 @@ enum Texterkennung {
     let b = Double(quer ? bild.height : bild.width)
     let h = Double(quer ? bild.width : bild.height)
 
-    let anfrage = VNRecognizeTextRequest()
-    anfrage.recognitionLevel = .accurate
-    anfrage.recognitionLanguages = ["de-DE", "en-US"]
-    anfrage.usesLanguageCorrection = true
-    try VNImageRequestHandler(cgImage: bild, orientation: lage, options: [:]).perform([anfrage])
+    // Manche Geräte und virtuelle Macs können nicht mit Grafikchip oder Neural Engine rechnen, dann mit dem Prozessor und zuletzt schnell statt genau
+    let anfrage = try versuche([(.accurate, false), (.accurate, true), (.fast, true)], bild, lage)
     return (anfrage.results ?? []).compactMap { z in
       guard let t = z.topCandidates(1).first?.string else { return nil }
       // Vision zählt von unten links und von 0 bis 1
@@ -29,5 +27,29 @@ enum Texterkennung {
         "h": hypot((z.topLeft.x - z.bottomLeft.x) * b, (z.topLeft.y - z.bottomLeft.y) * h),
       ]
     }
+  }
+
+  private static func versuche(_ wege: [(VNRequestTextRecognitionLevel, Bool)], _ bild: CGImage, _ lage: CGImagePropertyOrientation) throws -> VNRecognizeTextRequest {
+    var letzter: Error?
+    for (genau, prozessor) in wege {
+      let anfrage = VNRecognizeTextRequest()
+      anfrage.recognitionLevel = genau
+      anfrage.recognitionLanguages = ["de-DE", "en-US"]
+      anfrage.usesLanguageCorrection = true
+      do {
+        if prozessor, #available(iOS 17.0, macOS 14.0, *) {
+          for (stufe, geraete) in try anfrage.supportedComputeStageDevices {
+            let cpu = geraete.first { if case .cpu = $0 { return true } else { return false } }
+            if let cpu { anfrage.setComputeDevice(cpu, for: stufe) }
+          }
+        }
+        try VNImageRequestHandler(cgImage: bild, orientation: lage, options: [:]).perform([anfrage])
+        return anfrage
+      } catch {
+        letzter = error
+        FileHandle.standardError.write(Data("Texterkennung \(genau == .accurate ? "genau" : "schnell"), Prozessor \(prozessor): \(error)\n".utf8))
+      }
+    }
+    throw letzter ?? CocoaError(.featureUnsupported)
   }
 }

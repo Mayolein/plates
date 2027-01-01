@@ -1,0 +1,18 @@
+# Prüft Apples Texterkennung auf einem Mac an erfundenen Etiketten. Startet nur von Hand, dauert ein paar Minuten.
+name: Etikett lesen
+on: { workflow_dispatch: { inputs: { mac: { type: choice, options: [xcode-27, macos-26], default: xcode-27 } } } }
+permissions: { contents: read }
+jobs:
+  lesen:
+    runs-on: ${{ inputs.mac }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: |
+          swiftc -parse-as-library modules/essen-ki/ios/Texterkennung.swift tests/etikett/probe.swift -o "$RUNNER_TEMP/probe"
+          F=0
+          for f in tests/etikett/*.png; do echo "== $f"; "$RUNNER_TEMP/probe" "$f" > "$RUNNER_TEMP/zeilen.json" && ETIKETT="$RUNNER_TEMP/zeilen.json" npx vitest run tests/etikett.test.ts -t "Apples Texterkennung" || F=1; done
+          exit $F
