@@ -15,6 +15,10 @@ describe('Nährwerttabelle', () => {
     expect(liesEtikett(z([['Nährwerte je 100 ml: Brennwert 180 kJ / 42 kcal,', 0, 0], ['Fett 0 g, Kohlenhydrate 10,6 g, davon Zucker 10,6 g,', 0, 24], ['Eiweiß 0 g, Salz 0 g', 0, 48]]))).toMatchObject({ kcal: 42, ew: 0, fluessig: true, unsicher: false });
     expect(liesEtikett(z([['pro 100 g', 300, 0], ['Energie', 0, 30], ['1431 kJ', 300, 30], ['Protein', 0, 60], ['5.0g', 300, 60]]))).toMatchObject({ kcal: 342, ew: 5 });
   });
+  it('verkraftet Lesefehler der Texterkennung', () => {
+    const falsch: Record<string, string> = { '1 431 kJ/347 kcal': '1431 kJ1347 kc', '5,0 g': '5,Og', 'Nährwerte pro 100 g': 'Nährwerte pro 100 y', Kohlenhydrate: 'Kohlenhydraie', 'Energie:': 'Energie..' };
+    expect(liesEtikett(z(AUFSTRICH.map(([t, ...r]) => [falsch[t] ?? t, ...r] as typeof AUFSTRICH[number])))).toMatchObject({ kcal: 347, ew: 5, unsicher: false });
+  });
   it('warnt, wenn Werte nicht zusammenpassen oder fehlen', () => {
     expect(liesEtikett(z(AUFSTRICH.map(([t, ...r]) => [t === '5,0 g' ? '50 g' : t, ...r] as typeof AUFSTRICH[number])))?.unsicher).toBe(true); expect(liesEtikett(z(AUFSTRICH.filter(([t]) => t !== 'Eiweiß')))).toMatchObject({ kcal: 347, ew: null, unsicher: true });
   });

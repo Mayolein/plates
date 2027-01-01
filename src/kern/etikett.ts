@@ -18,7 +18,7 @@ export function liesEtikett(roh: Textzeile[]): Etikett | null {
   const l = roh.map((z) => ({ t: glatt(z.t), x: z.ax * c - z.ay * s, r: z.bx * c - z.by * s, y: ((z.ax + z.bx) * s + (z.ay + z.by) * c) / 2, h: z.h }));
   type Z = (typeof l)[number];
   const bei = (z: Z, i: number) => z.x + ((z.r - z.x) * i) / Math.max(1, z.t.length);
-  const kopf = l.flatMap((z) => { const m = /(?:pro|je|per|pour|in|\/|^)\s*100\s*(g|ml)\b/i.exec(z.t); return m ? [{ x: bei(z, m.index + m[0].length / 2), ml: m[1].toLowerCase() === 'ml' }] : []; })[0];
+  const kopf = l.flatMap((z) => { const m = /(?:pro|je|per|pour|in|\/|^)\s*100\s*(g|ml|[yq9])(?![a-z0-9])/i.exec(z.t); return m ? [{ x: bei(z, m.index + m[0].length / 2), ml: m[1].toLowerCase() === 'ml' }] : []; })[0];
   const waehl = (k: Ort[]) => (k.length ? k.reduce((a, b) => (kopf ? Math.abs(b.x - kopf.x) < Math.abs(a.x - kopf.x) : b.x < a.x) ? b : a).w : null);
   const zahlen = (z: Z, ab = 0): Ort[] => [...z.t.slice(ab).matchAll(ZAHL)].filter((m) => !/^\s*%/.test(z.t.slice(ab + m.index + m[0].length))).map((m) => ({ w: num(m[0]), x: bei(z, ab + m.index + m[0].length / 2), y: z.y }));
   const reihe = (z: Z, h = 0.75) => l.filter((o) => o !== z && o.x > z.x && Math.abs(o.y - z.y) < h * Math.max(z.h, o.h));
@@ -34,8 +34,10 @@ export function liesEtikett(roh: Textzeile[]): Etikett | null {
   const energie = (e: RegExp, tag: number) => { const k = mit(e).filter((o) => o.w !== tag), n = k.filter(nah); return waehl(n.length ? n : k); };
   let kcal = energie(/(\d+(?:[.,]\d+)?)\s*kcal/gi, 2000); const kj = energie(/(\d+(?:[.,]\d+)?)\s*kJ/gi, 8400);
   if (kcal === null) for (const z of l.filter((x) => /kcal/i.test(x.t))) { kcal = waehl([...zahlen(z), ...reihe(z).flatMap((o) => zahlen(o))]); if (kcal !== null) break; }
+  // "1431 kJ1347 kc": Schrägstrich als 1 gelesen. Gilt nur, wenn die Zahl zu den kJ passt
+  if (kj !== null && (kcal === null || Math.abs(kj / 4.184 - kcal) > kcal * 0.06)) for (const z of l) for (const m of z.t.matchAll(/kJ\W*(\d{2,5})/gi)) for (const n of [m[1], m[1].slice(1)].map(Number)) if (Math.abs(kj / 4.184 - n) <= Math.max(3, n * 0.04)) kcal = n;
   if (kcal === null && kj !== null) kcal = Math.round(kj / 4.184);
-  const ew = wert(/eiwei(?:ß|ss|b|3|8)?|protein\w*|protéines/i), fett = wert(/^\W*(?:fett|fat|matières grasses)\b/i), kh = wert(/kohlenhydrate?|carbohydrates?|glucides/i);
+  const ew = wert(/eiwei(?:ß|ss|b|3|8)?|protein\w*|protéines/i), fett = wert(/^\W*(?:fett|fat|matières grasses)\b/i), kh = wert(/kohlenhydra\w*|carbohydrates?|glucides/i);
   // Nur eine echte Tabelle zählt, nicht ein einzelner Werbespruch mit kcal
   if (kcal === null || kcal > 900 || [ew, fett, kh].filter((x) => x !== null).length < 1 || (!kopf && [ew, fett, kh].filter((x) => x !== null).length < 2)) return null;
   const soll = ew !== null && fett !== null && kh !== null ? 9 * fett + 4 * kh + 4 * ew : null;
